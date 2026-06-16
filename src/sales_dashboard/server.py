@@ -202,7 +202,11 @@ def build_dashboard_html() -> str:
     return html
 
 
-@mcp.resource(C.DASHBOARD_URI, app=True, name="Sales Dashboard",
+# NOTE: use app=AppConfig() (not app=True) so the resource's _meta.ui is an
+# OBJECT ({}), not the boolean `true`. claude.ai validates a UI resource's
+# _meta.ui as an object and rejects `true` with a Zod "expected object" error,
+# which silently prevents the app iframe from mounting.
+@mcp.resource(C.DASHBOARD_URI, app=AppConfig(), name="Sales Dashboard",
               description="Interactive sales analytics dashboard")
 def dashboard_resource() -> str:
     """Serve the assembled dashboard HTML as the ui:// app resource."""
