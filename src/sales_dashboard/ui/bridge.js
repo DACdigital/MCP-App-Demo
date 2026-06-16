@@ -16,9 +16,10 @@
 window.MCPApp = (function () {
   "use strict";
 
+  const PROTOCOL_VERSION = "2026-01-26";
   let nextId = 1;
   const pending = new Map();
-  const handlers = { toolResult: null, toolInput: null, sizeChanged: null };
+  const handlers = { toolResult: null, toolInput: null, sizeChanged: null, teardown: null };
   let ready = false;
 
   function post(msg) {
@@ -53,7 +54,18 @@ window.MCPApp = (function () {
       return;
     }
 
-    // Host → view notifications
+    // JSON-RPC REQUEST from host (has both id AND method) → we MUST answer with
+    // a result, or the host's response decoder validates `undefined` and the app
+    // is torn down. Known view-directed requests: ui/resource-teardown, ping.
+    if (msg.id !== undefined && msg.method) {
+      if (msg.method === "ui/resource-teardown" && handlers.teardown) {
+        try { handlers.teardown(msg.params); } catch (_) { /* ignore */ }
+      }
+      post({ jsonrpc: "2.0", id: msg.id, result: {} });
+      return;
+    }
+
+    // Host → view notifications (no id)
     switch (msg.method) {
       case "ui/notifications/tool-input":
         handlers.toolInput && handlers.toolInput(msg.params); break;
@@ -82,12 +94,18 @@ window.MCPApp = (function () {
   async function init() {
     try {
       await rpc("ui/initialize", {
+        protocolVersion: PROTOCOL_VERSION,
         capabilities: {},
         clientInfo: { name: "sales-dashboard", version: "1.0.0" },
+        appCapabilities: { availableDisplayModes: ["inline", "fullscreen"] },
       }, 8000);
+      // REQUIRED by the spec: signal the view is ready once the handshake lands.
+      post({ jsonrpc: "2.0", method: "ui/notifications/initialized" });
     } catch (e) {
-      // Non-fatal: some hosts don't require/answer the handshake. Keep going.
+      // Non-fatal: some hosts don't answer the handshake. Send initialized anyway
+      // so a host that skips the response still marks the app ready.
       console.warn("[mcp-app] ui/initialize did not complete:", e.message);
+      post({ jsonrpc: "2.0", method: "ui/notifications/initialized" });
     }
     ready = true;
   }
@@ -104,6 +122,7 @@ window.MCPApp = (function () {
     onToolResult: (fn) => { handlers.toolResult = fn; },
     onToolInput: (fn) => { handlers.toolInput = fn; },
     onSizeChanged: (fn) => { handlers.sizeChanged = fn; },
+    onTeardown: (fn) => { handlers.teardown = fn; },
     isReady: () => ready,
   };
 })();
