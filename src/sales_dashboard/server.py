@@ -10,6 +10,7 @@ Wiring verified against fastmcp 3.4.2 / SEP-1865:
 
 from __future__ import annotations
 
+import hashlib
 import json
 from datetime import datetime
 from typing import Annotated, Any, Literal
@@ -23,6 +24,19 @@ from . import queries as Q
 from .db import connect
 
 mcp = FastMCP("Sales Dashboard")
+
+# Content-hash the UI assets into the resource URI so every change to the HTML/
+# CSS/JS yields a NEW ui:// URI. Hosts (claude.ai) prefetch and cache UI
+# resources by URI; a stable URI means code changes never reach the iframe. A
+# content-versioned URI busts that cache on change and stays stable otherwise.
+def _ui_version() -> str:
+    h = hashlib.sha256()
+    for name in ("dashboard.html", "dashboard.css", "bridge.js", "charts.js", "app.js"):
+        h.update((C.UI_DIR / name).read_bytes())
+    return h.hexdigest()[:8]
+
+
+DASHBOARD_URI = f"{C.DASHBOARD_URI}-{_ui_version()}"
 
 # ── validation helpers ───────────────────────────────────────────────────────
 
@@ -181,7 +195,7 @@ def build_dashboard_html() -> str:
         "bounds": bounds,
         "defaultFrom": bounds["min"],
         "defaultTo": bounds["max"],
-        "dashboardUri": C.DASHBOARD_URI,
+        "dashboardUri": DASHBOARD_URI,
     }
 
     theme_vars = "\n".join(
@@ -206,14 +220,14 @@ def build_dashboard_html() -> str:
 # OBJECT ({}), not the boolean `true`. claude.ai validates a UI resource's
 # _meta.ui as an object and rejects `true` with a Zod "expected object" error,
 # which silently prevents the app iframe from mounting.
-@mcp.resource(C.DASHBOARD_URI, app=AppConfig(), name="Sales Dashboard",
+@mcp.resource(DASHBOARD_URI, app=AppConfig(), name="Sales Dashboard",
               description="Interactive sales analytics dashboard")
 def dashboard_resource() -> str:
     """Serve the assembled dashboard HTML as the ui:// app resource."""
     return build_dashboard_html()
 
 
-@mcp.tool(app=AppConfig(resource_uri=C.DASHBOARD_URI, visibility=["model"]))
+@mcp.tool(app=AppConfig(resource_uri=DASHBOARD_URI, visibility=["model"]))
 def open_sales_dashboard(date_from: DateFrom = None, date_to: DateTo = None,
                          region: Region = None) -> dict:
     """Open the interactive sales dashboard inline.

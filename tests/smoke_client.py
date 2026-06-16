@@ -21,8 +21,9 @@ import sys
 from fastmcp import Client
 from fastmcp.apps import UI_MIME_TYPE
 
+from sales_dashboard.server import DASHBOARD_URI  # content-versioned ui:// URI
+
 URL = os.environ.get("MCP_URL", "http://localhost:8000/mcp")
-DASHBOARD_URI = "ui://sales/dashboard"
 
 EXPECTED_TOOLS = {
     "get_sales_summary", "sales_by_month", "sales_by_region", "top_products",

@@ -217,6 +217,11 @@ server host/port. Change values, re-run `uv run seed.py`, restart the server.
   host-side (connector/transport), not this code — verify with the Inspector
   first.
 - **`cloudflared` not found:** install it (table in §1).
+- **UI changes don't show up in Claude (stale app):** claude.ai prefetches and
+  **caches the `ui://` resource by URI**. This server content-hashes the UI files
+  into the resource URI (`ui://sales/dashboard-<hash>`), so any HTML/CSS/JS change
+  produces a new URI and busts the cache automatically — but you must **reconnect
+  the connector** afterward so Claude re-lists the tool and picks up the new URI.
 
 ## 10. Pinned versions (verified `uv pip list`, 2026-06-16)
 
