@@ -1,0 +1,109 @@
+/* ─────────────────────────────────────────────────────────────────────────
+ * MCP Apps bridge — SEP-1865 (spec 2026-01-26).
+ *
+ * The host renders this HTML in a sandboxed iframe and speaks JSON-RPC 2.0 over
+ * window.postMessage. This module is deliberately ISOLATED so it can be swapped
+ * if a given host (e.g. Claude Cowork) turns out to speak a different shape.
+ *
+ *   View → Host (requests):  ui/initialize, then tools/call
+ *   Host → View (notifs):    ui/notifications/tool-input   (initial tool args)
+ *                            ui/notifications/tool-result  (CallToolResult)
+ *                            ui/notifications/size-changed
+ *
+ * Every inbound message is logged to the console so you can confirm the real
+ * shapes via the MCP Inspector / Cowork devtools during the validation gate.
+ * ───────────────────────────────────────────────────────────────────────── */
+window.MCPApp = (function () {
+  "use strict";
+
+  let nextId = 1;
+  const pending = new Map();
+  const handlers = { toolResult: null, toolInput: null, sizeChanged: null };
+  let ready = false;
+
+  function post(msg) {
+    try { window.parent.postMessage(msg, "*"); }
+    catch (e) { console.error("[mcp-app] postMessage failed", e); }
+  }
+
+  function rpc(method, params, timeoutMs) {
+    return new Promise((resolve, reject) => {
+      const id = nextId++;
+      pending.set(id, { resolve, reject });
+      post({ jsonrpc: "2.0", id, method, params: params || {} });
+      const ms = timeoutMs || 20000;
+      setTimeout(() => {
+        if (pending.has(id)) { pending.delete(id); reject(new Error("RPC timeout: " + method)); }
+      }, ms);
+    });
+  }
+
+  window.addEventListener("message", (ev) => {
+    const msg = ev.data;
+    if (!msg || typeof msg !== "object") return;
+    console.debug("[mcp-app] ⇐ host:", msg);
+
+    // JSON-RPC response to one of our requests
+    if (msg.id !== undefined && ("result" in msg || "error" in msg)) {
+      const p = pending.get(msg.id);
+      if (p) {
+        pending.delete(msg.id);
+        if (msg.error) reject(p, msg.error); else p.resolve(msg.result);
+      }
+      return;
+    }
+
+    // Host → view notifications
+    switch (msg.method) {
+      case "ui/notifications/tool-input":
+        handlers.toolInput && handlers.toolInput(msg.params); break;
+      case "ui/notifications/tool-result":
+        handlers.toolResult && handlers.toolResult(msg.params); break;
+      case "ui/notifications/size-changed":
+        handlers.sizeChanged && handlers.sizeChanged(msg.params); break;
+    }
+  });
+
+  function reject(p, error) {
+    p.reject(new Error(error && error.message ? error.message : JSON.stringify(error)));
+  }
+
+  // Unwrap a CallToolResult into plain data (structuredContent preferred).
+  function unwrap(result) {
+    if (!result) return null;
+    if (result.structuredContent !== undefined) return result.structuredContent;
+    if (Array.isArray(result.content)) {
+      const t = result.content.find((c) => c && c.type === "text");
+      if (t) { try { return JSON.parse(t.text); } catch (_) { return t.text; } }
+    }
+    return result;
+  }
+
+  async function init() {
+    try {
+      await rpc("ui/initialize", {
+        capabilities: {},
+        clientInfo: { name: "sales-dashboard", version: "1.0.0" },
+      }, 8000);
+    } catch (e) {
+      // Non-fatal: some hosts don't require/answer the handshake. Keep going.
+      console.warn("[mcp-app] ui/initialize did not complete:", e.message);
+    }
+    ready = true;
+  }
+
+  async function callTool(name, args) {
+    const result = await rpc("tools/call", { name, arguments: args || {} });
+    return unwrap(result);
+  }
+
+  return {
+    init,
+    callTool,
+    unwrap,
+    onToolResult: (fn) => { handlers.toolResult = fn; },
+    onToolInput: (fn) => { handlers.toolInput = fn; },
+    onSizeChanged: (fn) => { handlers.sizeChanged = fn; },
+    isReady: () => ready,
+  };
+})();

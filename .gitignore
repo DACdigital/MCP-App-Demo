@@ -1,0 +1,17 @@
+# Python-generated files
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+
+# Virtual environments
+.venv
+
+# Local SQLite database (rebuild with `uv run seed.py`)
+db/*.db
+db/*.sqlite
+
+# Local dashboard previews
+db/preview.html

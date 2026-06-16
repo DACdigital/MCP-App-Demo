@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sales Dashboard</title>
+<style>
+:root {
+/*__THEME_VARS__*/
+}
+/*__CSS__*/
+</style>
+</head>
+<body>
+<div id="app">
+  <header class="topbar">
+    <div class="title-wrap">
+      <h1>Sales Dashboard</h1>
+      <p class="subtitle" id="period-label">—</p>
+    </div>
+    <div class="controls">
+      <div class="presets" id="presets">
+        <button data-months="3">3M</button>
+        <button data-months="6">6M</button>
+        <button data-months="12">12M</button>
+        <button data-months="0">All</button>
+      </div>
+      <label class="field">
+        <span>From</span>
+        <input type="date" id="flt-from">
+      </label>
+      <label class="field">
+        <span>To</span>
+        <input type="date" id="flt-to">
+      </label>
+      <label class="field">
+        <span>Region</span>
+        <select id="flt-region"></select>
+      </label>
+    </div>
+  </header>
+
+  <div class="chips" id="chips"></div>
+
+  <section class="kpis" id="kpis">
+    <div class="card kpi" id="kpi-revenue"><div class="kpi-label">Revenue</div><div class="kpi-value">—</div><div class="kpi-delta"></div></div>
+    <div class="card kpi" id="kpi-orders"><div class="kpi-label">Orders</div><div class="kpi-value">—</div><div class="kpi-delta"></div></div>
+    <div class="card kpi" id="kpi-aov"><div class="kpi-label">Avg order value</div><div class="kpi-value">—</div><div class="kpi-delta"></div></div>
+    <div class="card kpi" id="kpi-units"><div class="kpi-label">Units</div><div class="kpi-value">—</div><div class="kpi-delta"></div></div>
+  </section>
+
+  <section class="charts">
+    <div class="card chart-card">
+      <div class="card-head"><h2>Revenue by month</h2></div>
+      <div class="chart" id="chart-month"></div>
+    </div>
+    <div class="card chart-card">
+      <div class="card-head"><h2>Revenue by region</h2><span class="hint">click a bar to filter</span></div>
+      <div class="chart" id="chart-region"></div>
+    </div>
+  </section>
+
+  <section class="panels">
+    <div class="card">
+      <div class="card-head"><h2>Top products</h2><span class="hint">click to filter orders</span></div>
+      <div class="ranked" id="top-products"></div>
+    </div>
+    <div class="card">
+      <div class="card-head"><h2>Rep leaderboard</h2></div>
+      <div class="ranked" id="rep-board"></div>
+    </div>
+  </section>
+
+  <section class="card orders-card">
+    <div class="card-head">
+      <h2>Orders</h2>
+      <input type="search" id="orders-search" placeholder="Search customer, rep, region…">
+    </div>
+    <div class="table-wrap">
+      <table id="orders-table">
+        <thead>
+          <tr>
+            <th data-key="date" class="sortable">Date</th>
+            <th data-key="customer" class="sortable">Customer</th>
+            <th data-key="region" class="sortable">Region</th>
+            <th data-key="rep" class="sortable">Rep</th>
+            <th data-key="units" class="sortable num">Units</th>
+            <th data-key="total" class="sortable num">Total</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+      <div class="empty" id="orders-empty" hidden>No orders match the current filters.</div>
+    </div>
+  </section>
+
+  <div class="loading" id="loading" hidden><div class="spinner"></div></div>
+  <div class="error-banner" id="error" hidden></div>
+</div>
+
+<script>
+window.__CONFIG__ = /*__CONFIG_JSON__*/;
+window.__INITIAL__ = /*__INITIAL_JSON__*/;
+</script>
+<script>/*__BRIDGE_JS__*/</script>
+<script>/*__CHARTS_JS__*/</script>
+<script>/*__APP_JS__*/</script>
+</body>
+</html>
