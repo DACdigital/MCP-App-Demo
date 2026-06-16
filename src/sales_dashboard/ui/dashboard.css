@@ -2,6 +2,11 @@
 
 * { box-sizing: border-box; }
 
+/* The `hidden` attribute must win over component display rules (e.g. .loading
+   sets display:flex). Without this, the loading overlay stays visible AND its
+   fixed full-screen layer eats every click — breaking interactivity. */
+[hidden] { display: none !important; }
+
 html, body {
   margin: 0;
   height: 100%;
