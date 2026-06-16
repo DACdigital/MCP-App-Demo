@@ -200,6 +200,19 @@ server host/port. Change values, re-run `uv run seed.py`, restart the server.
 - **App devtools logs:** the dashboard logs `[mcp-app] ⇒ host` / `⇐ host` for
   every message via `console.log`. Open the host's devtools console to watch the
   handshake (`ui/initialize` → `ui/notifications/initialized`) and tool calls.
+- **App card shows “Unable to reach …”, no iframe, and NO `[mcp-app]` logs:**
+  the host never mounted the iframe, so our JS never ran (not CSP, not the
+  bridge). This matches a **known open Anthropic bug** — MCP App iframes don't
+  render in **Cowork's third-party connector path** (`deploymentMode:"3p"`),
+  even though the MCP negotiation is correct
+  ([claude-ai-mcp#236](https://github.com/anthropics/claude-ai-mcp/issues/236),
+  [ext-apps#671](https://github.com/modelcontextprotocol/ext-apps/issues/671)).
+  **Test:** open the dashboard from a **regular claude.ai chat** or **Claude
+  Desktop** (first-party path) instead of Cowork. If it renders there, the server
+  is fine and the Cowork limitation is host-side. This server's return shape is
+  spec-correct (definition-only `_meta.ui.resourceUri`; the official ext-apps
+  example returns text-only results too) — do **not** add an embedded resource
+  or result `_meta` to "fix" rendering; that is not how SEP-1865 works.
 - **Render gate:** if even a trivial app won't render in Cowork, the issue is
   host-side (connector/transport), not this code — verify with the Inspector
   first.
