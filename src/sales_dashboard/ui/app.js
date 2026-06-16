@@ -271,6 +271,8 @@
 
   // ── boot ───────────────────────────────────────────────────────────────────
   function boot() {
+    console.log("[mcp-app] view booting; initial rows:",
+      (window.__INITIAL__ && window.__INITIAL__.orders || []).length);
     buildControls();
     // Instant first paint from embedded data (zero round-trip).
     if (window.__INITIAL__) render(window.__INITIAL__);

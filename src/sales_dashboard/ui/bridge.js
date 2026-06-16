@@ -23,6 +23,7 @@ window.MCPApp = (function () {
   let ready = false;
 
   function post(msg) {
+    console.log("[mcp-app] ⇒ host:", msg);
     try { window.parent.postMessage(msg, "*"); }
     catch (e) { console.error("[mcp-app] postMessage failed", e); }
   }
@@ -42,7 +43,7 @@ window.MCPApp = (function () {
   window.addEventListener("message", (ev) => {
     const msg = ev.data;
     if (!msg || typeof msg !== "object") return;
-    console.debug("[mcp-app] ⇐ host:", msg);
+    console.log("[mcp-app] ⇐ host:", msg);
 
     // JSON-RPC response to one of our requests
     if (msg.id !== undefined && ("result" in msg || "error" in msg)) {

@@ -190,6 +190,16 @@ server host/port. Change values, re-run `uv run seed.py`, restart the server.
 - **Connector added but no tools show:** check the URL ends in `/mcp`; confirm
   `uv run server.py` is still running and the tunnel is up (`curl https://…/mcp`
   should return an MCP error JSON, not a 404).
+- **“Session not found” (-32600) after restarting the server:** the server uses
+  stateful HTTP (required — see next item), so its in-memory session dies on
+  restart while the host still holds the old session id. **Reconnect the
+  connector** (disable/enable or remove/re-add) after every server restart.
+- **`405 Method Not Allowed` on a GET to `/mcp`:** you're running stateless
+  (`MCP_STATELESS=1`). claude.ai opens a **GET SSE** stream for server→client
+  messages, which stateless mode rejects. Leave stateless **off** (the default).
+- **App devtools logs:** the dashboard logs `[mcp-app] ⇒ host` / `⇐ host` for
+  every message via `console.log`. Open the host's devtools console to watch the
+  handshake (`ui/initialize` → `ui/notifications/initialized`) and tool calls.
 - **Render gate:** if even a trivial app won't render in Cowork, the issue is
   host-side (connector/transport), not this code — verify with the Inspector
   first.
