@@ -92,6 +92,42 @@ window.MCPApp = (function () {
     return result;
   }
 
+  // Report our content size to the host. The view is a cross-origin iframe, so
+  // the host can't measure us — it sizes the iframe (and drops its loading
+  // spinner) from these notifications. Mirrors the official SDK's autoResize.
+  function sendSizeChanged(width, height) {
+    post({ jsonrpc: "2.0", method: "ui/notifications/size-changed",
+           params: { width, height } });
+  }
+
+  function setupSizeReporting() {
+    let scheduled = false, lastW = 0, lastH = 0;
+    function measure() {
+      if (scheduled) return;
+      scheduled = true;
+      requestAnimationFrame(() => {
+        scheduled = false;
+        const html = document.documentElement;
+        const prev = html.style.height;
+        html.style.height = "max-content";
+        const height = Math.ceil(html.getBoundingClientRect().height);
+        html.style.height = prev;
+        const width = Math.ceil(window.innerWidth);
+        if (width !== lastW || height !== lastH) {
+          lastW = width; lastH = height;
+          sendSizeChanged(width, height);
+        }
+      });
+    }
+    measure(); // fire one immediately so the host can size + reveal the app
+    try {
+      const ro = new ResizeObserver(measure);
+      ro.observe(document.documentElement);
+      ro.observe(document.body);
+    } catch (_) { /* ResizeObserver unavailable — the initial measure still ran */ }
+    window.addEventListener("resize", measure);
+  }
+
   async function init() {
     try {
       await rpc("ui/initialize", {
@@ -112,6 +148,7 @@ window.MCPApp = (function () {
       console.warn("[mcp-app] ui/initialize did not complete:", e.message);
       post({ jsonrpc: "2.0", method: "ui/notifications/initialized" });
     }
+    setupSizeReporting(); // tell the host our height so it sizes + reveals us
     ready = true;
   }
 
