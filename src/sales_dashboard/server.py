@@ -232,7 +232,13 @@ def run() -> None:
     host = os.environ.get("MCP_HOST", C.SERVER_HOST)
     port = int(os.environ.get("MCP_PORT", C.SERVER_PORT))
     path = os.environ.get("MCP_PATH", C.SERVER_PATH)
-    mcp.run(transport="http", host=host, port=port, path=path)
+    # Stateless HTTP (new transport per request, no session store) avoids
+    # "Session not found" errors when the server restarts or when the host opens
+    # more than one channel (e.g. the model's connection + the app's render
+    # connection). Our tools are pure DB reads, so no per-session state is lost.
+    stateless = os.environ.get("MCP_STATELESS", "1") not in ("0", "false", "False")
+    mcp.run(transport="http", host=host, port=port, path=path,
+            stateless_http=stateless)
 
 
 if __name__ == "__main__":
