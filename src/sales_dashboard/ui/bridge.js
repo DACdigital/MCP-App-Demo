@@ -97,6 +97,10 @@ window.MCPApp = (function () {
       await rpc("ui/initialize", {
         protocolVersion: PROTOCOL_VERSION,
         capabilities: {},
+        // The host's schema validates `appInfo` (the SDK's field name), NOT the
+        // spec-prose `clientInfo`. Send appInfo; include clientInfo too for hosts
+        // that want it (non-strict Zod objects ignore the extra key).
+        appInfo: { name: "sales-dashboard", version: "1.0.0" },
         clientInfo: { name: "sales-dashboard", version: "1.0.0" },
         appCapabilities: { availableDisplayModes: ["inline", "fullscreen"] },
       }, 8000);
