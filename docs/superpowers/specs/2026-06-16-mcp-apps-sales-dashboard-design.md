@@ -77,7 +77,7 @@ src/sales_dashboard/
 scripts/
   run_server.sh    # 0.0.0.0:8000/mcp (host/port via env)
   tunnel_quick.sh  # cloudflared quick tunnel; prints exact .../mcp URL
-  tunnel_named.sh  # named tunnel → mcp-demo.rdck.eu
+  tunnel_named.sh  # named tunnel → mcp-demo.example.com
 tests/
   smoke_client.py  # fastmcp Client: list tools, call each, read ui:// resource, assert mimeType + _meta
 db/                # gitignored; holds sales.db
@@ -169,7 +169,7 @@ Cowork's sandboxed VM cannot reach localhost → server exposed over public HTTP
   `https://<random>.trycloudflare.com` URL, and prints the exact connector URL
   (`…/mcp`) to paste.
 - **Option B (stable):** `tunnel_named.sh` + README steps for a named tunnel
-  mapped to `mcp-demo.rdck.eu` (cloudflared config + DNS CNAME).
+  mapped to `mcp-demo.example.com` (cloudflared config + DNS CNAME).
 - README: Claude → Settings → Connectors → Add custom connector → paste the
   HTTPS `…/mcp` URL → enable in Cowork → ask Claude to open the sales dashboard.
 

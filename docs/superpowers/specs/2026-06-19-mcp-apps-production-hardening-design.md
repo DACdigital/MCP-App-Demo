@@ -30,7 +30,7 @@ testability, ergonomics, and docs.
 5. **Trim:** no GitHub Actions CI, no `CONTRIBUTING.md`.
 6. Delete the 3 shell scripts + `tests/smoke_client.py` (CLI + in-memory tests
    replace them). Keep thin root `server.py` / `seed.py` entrypoints.
-7. Replace the personal `rdck.eu` default with an `example.com` placeholder.
+7. Replace the personal hardcoded tunnel-host default with an `example.com` placeholder.
 
 ## Quality bar & tooling
 
