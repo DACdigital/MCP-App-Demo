@@ -10,7 +10,8 @@ The region filter is optional everywhere it applies; passing None means "all".
 from __future__ import annotations
 
 import sqlite3
-from datetime import date, datetime, timedelta
+from datetime import datetime, timedelta
+from typing import Any
 
 from .db import query, query_one
 
@@ -23,7 +24,7 @@ JOIN products p ON p.id = l.product_id
 """
 
 
-def _region_clause(region: str | None, params: list) -> str:
+def _region_clause(region: str | None, params: list[Any]) -> str:
     """Append a region filter if requested; mutate params in place."""
     if region:
         params.append(region)
@@ -49,8 +50,8 @@ def _delta(curr: float, prev: float) -> float | None:
 
 
 def _raw_summary(conn: sqlite3.Connection, date_from: str, date_to: str,
-                 region: str | None) -> dict:
-    params: list = [date_from, date_to]
+                 region: str | None) -> dict[str, Any]:
+    params: list[Any] = [date_from, date_to]
     clause = _region_clause(region, params)
     row = query_one(conn, f"""
         SELECT
@@ -67,7 +68,9 @@ def _raw_summary(conn: sqlite3.Connection, date_from: str, date_to: str,
     return {"revenue": round(revenue, 2), "orders": orders, "units": units, "aov": aov}
 
 
-def get_sales_summary(conn, date_from, date_to, region=None) -> dict:
+def get_sales_summary(
+    conn: sqlite3.Connection, date_from: str, date_to: str, region: str | None = None
+) -> dict[str, Any]:
     """Headline KPIs plus period-over-period deltas."""
     curr = _raw_summary(conn, date_from, date_to, region)
     pf, pt = _prev_period(date_from, date_to)
@@ -86,9 +89,11 @@ def get_sales_summary(conn, date_from, date_to, region=None) -> dict:
     }
 
 
-def sales_by_month(conn, date_from, date_to, region=None) -> list[dict]:
+def sales_by_month(
+    conn: sqlite3.Connection, date_from: str, date_to: str, region: str | None = None
+) -> list[dict[str, Any]]:
     """Monthly revenue time series (line chart)."""
-    params: list = [date_from, date_to]
+    params: list[Any] = [date_from, date_to]
     clause = _region_clause(region, params)
     return query(conn, f"""
         SELECT substr(o.order_date, 1, 7)        AS month,
@@ -101,7 +106,7 @@ def sales_by_month(conn, date_from, date_to, region=None) -> list[dict]:
     """, params)
 
 
-def sales_by_region(conn, date_from, date_to) -> list[dict]:
+def sales_by_region(conn: sqlite3.Connection, date_from: str, date_to: str) -> list[dict[str, Any]]:
     """Revenue per region (bar chart). No region filter by design."""
     return query(conn, f"""
         SELECT r.name                       AS region,
@@ -114,9 +119,12 @@ def sales_by_region(conn, date_from, date_to) -> list[dict]:
     """, [date_from, date_to])
 
 
-def top_products(conn, date_from, date_to, region=None, limit=8) -> list[dict]:
+def top_products(
+    conn: sqlite3.Connection, date_from: str, date_to: str,
+    region: str | None = None, limit: int = 8
+) -> list[dict[str, Any]]:
     """Ranked products by revenue."""
-    params: list = [date_from, date_to]
+    params: list[Any] = [date_from, date_to]
     clause = _region_clause(region, params)
     params.append(int(limit))
     return query(conn, f"""
@@ -132,9 +140,11 @@ def top_products(conn, date_from, date_to, region=None, limit=8) -> list[dict]:
     """, params)
 
 
-def sales_by_rep(conn, date_from, date_to, region=None) -> list[dict]:
+def sales_by_rep(
+    conn: sqlite3.Connection, date_from: str, date_to: str, region: str | None = None
+) -> list[dict[str, Any]]:
     """Rep leaderboard."""
-    params: list = [date_from, date_to]
+    params: list[Any] = [date_from, date_to]
     clause = _region_clause(region, params)
     return query(conn, f"""
         SELECT sr.name                      AS rep,
@@ -157,11 +167,14 @@ _ORDER_SORTS = {
 }
 
 
-def list_orders(conn, date_from, date_to, region=None, product=None,
-                limit=50, sort="date_desc") -> list[dict]:
+def list_orders(
+    conn: sqlite3.Connection, date_from: str, date_to: str,
+    region: str | None = None, product: str | None = None,
+    limit: int = 50, sort: str = "date_desc",
+) -> list[dict[str, Any]]:
     """Order rows for the table (aggregated to order level)."""
     order_by = _ORDER_SORTS.get(sort, _ORDER_SORTS["date_desc"])
-    params: list = [date_from, date_to]
+    params: list[Any] = [date_from, date_to]
     clause = _region_clause(region, params)
 
     product_clause = ""
@@ -198,12 +211,12 @@ def list_orders(conn, date_from, date_to, region=None, product=None,
     """, params)
 
 
-def data_bounds(conn) -> dict:
+def data_bounds(conn: sqlite3.Connection) -> dict[str, Any]:
     """Min/max order date in the DB — used to default the date range."""
     row = query_one(conn, "SELECT MIN(order_date) AS lo, MAX(order_date) AS hi FROM orders")
     return {"min": row.get("lo"), "max": row.get("hi")}
 
 
-def region_names(conn) -> list[str]:
+def region_names(conn: sqlite3.Connection) -> list[str]:
     rows = query(conn, "SELECT name FROM regions ORDER BY id")
     return [r["name"] for r in rows]

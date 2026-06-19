@@ -26,13 +26,13 @@ def connect(db_path: Path | None = None) -> sqlite3.Connection:
     return conn
 
 
-def query(conn: sqlite3.Connection, sql: str, params: Iterable[Any] = ()) -> list[dict]:
+def query(conn: sqlite3.Connection, sql: str, params: Iterable[Any] = ()) -> list[dict[str, Any]]:
     """Run a SELECT and return rows as a list of plain dicts."""
     cur = conn.execute(sql, tuple(params))
     return [dict(row) for row in cur.fetchall()]
 
 
-def query_one(conn: sqlite3.Connection, sql: str, params: Iterable[Any] = ()) -> dict:
+def query_one(conn: sqlite3.Connection, sql: str, params: Iterable[Any] = ()) -> dict[str, Any]:
     """Run a SELECT expected to return a single row; returns {} if none."""
     rows = query(conn, sql, params)
     return rows[0] if rows else {}

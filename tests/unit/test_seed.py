@@ -1,4 +1,3 @@
-from sales_dashboard import config
 from sales_dashboard.db import connect
 from sales_dashboard.seed import main as seed_main
 

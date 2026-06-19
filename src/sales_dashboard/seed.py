@@ -10,6 +10,7 @@ import math
 import random
 import sqlite3
 from datetime import date, datetime, timedelta
+from typing import Any
 
 from . import config as C
 
@@ -83,12 +84,22 @@ def _weekday_factor(d: date) -> float:
     return [1.15, 1.2, 1.1, 1.05, 0.9, 0.45, 0.3][wd]
 
 
-def _build_static(rng: random.Random):
-    """Return (regions, reps, customers, products) as lists of dict rows."""
-    regions = [{"id": i + 1, "name": r["name"]} for i, r in enumerate(C.REGIONS)]
-    region_meta = {i + 1: C.REGIONS[i] for i in range(len(C.REGIONS))}
+def _build_static(
+    rng: random.Random,
+) -> tuple[
+    list[dict[str, Any]],
+    dict[int, Any],
+    list[dict[str, Any]],
+    list[dict[str, Any]],
+    list[dict[str, Any]],
+]:
+    """Return (regions, region_meta, reps, customers, products) as lists of dict rows."""
+    regions: list[dict[str, Any]] = [
+        {"id": i + 1, "name": r["name"]} for i, r in enumerate(C.REGIONS)
+    ]
+    region_meta: dict[int, Any] = {i + 1: C.REGIONS[i] for i in range(len(C.REGIONS))}
 
-    reps = []
+    reps: list[dict[str, Any]] = []
     rid = 1
     for reg in regions:
         for _ in range(C.REPS_PER_REGION):
@@ -97,14 +108,14 @@ def _build_static(rng: random.Random):
             rid += 1
 
     # Distribute customers across regions by weight.
-    weights = [region_meta[r["id"]]["weight"] for r in regions]
-    customers = []
+    weights: list[Any] = [region_meta[r["id"]]["weight"] for r in regions]
+    customers: list[dict[str, Any]] = []
     for cid in range(1, C.N_CUSTOMERS + 1):
         reg = rng.choices(regions, weights=weights, k=1)[0]
         name = f"{rng.choice(_PREFIX)} {rng.choice(_SUFFIX)}"
         customers.append({"id": cid, "name": name, "region_id": reg["id"]})
 
-    products = []
+    products: list[dict[str, Any]] = []
     pid = 1
     for category, names in C.PRODUCT_CATALOGUE.items():
         lo, hi = C.CATEGORY_PRICE_BANDS[category]
@@ -117,7 +128,7 @@ def _build_static(rng: random.Random):
     return regions, region_meta, reps, customers, products
 
 
-def generate(conn: sqlite3.Connection) -> dict:
+def generate(conn: sqlite3.Connection) -> dict[str, Any]:
     """Populate the schema; return a small summary dict."""
     rng = random.Random(C.SEED)
     regions, region_meta, reps, customers, products = _build_static(rng)
@@ -131,8 +142,8 @@ def generate(conn: sqlite3.Connection) -> dict:
         "INSERT INTO products(id,name,category,unit_price) "
         "VALUES (:id,:name,:category,:unit_price)", products)
 
-    reps_by_region: dict[int, list[dict]] = {}
-    custs_by_region: dict[int, list[dict]] = {}
+    reps_by_region: dict[int, list[dict[str, Any]]] = {}
+    custs_by_region: dict[int, list[dict[str, Any]]] = {}
     for r in reps:
         reps_by_region.setdefault(r["region_id"], []).append(r)
     for c in customers:
@@ -151,8 +162,8 @@ def generate(conn: sqlite3.Connection) -> dict:
 
     region_ids = [r["id"] for r in regions]
 
-    orders_rows: list[tuple] = []
-    line_rows: list[tuple] = []
+    orders_rows: list[tuple[int, str, int, int, int]] = []
+    line_rows: list[tuple[int, int, int, int, float, float]] = []
     order_id = 0
     line_id = 0
 
