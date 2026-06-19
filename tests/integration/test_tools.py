@@ -1,4 +1,6 @@
 # tests/integration/test_tools.py
+import pytest
+
 EXPECTED_TOOLS = {
     "get_sales_summary", "sales_by_month", "sales_by_region", "top_products",
     "sales_by_rep", "list_orders", "get_dashboard_data", "open_sales_dashboard",
@@ -8,6 +10,15 @@ EXPECTED_TOOLS = {
 async def test_lists_all_expected_tools(client):
     names = {t.name for t in await client.list_tools()}
     assert names >= EXPECTED_TOOLS
+
+
+@pytest.mark.parametrize("tool", ["sales_by_month", "top_products", "sales_by_rep", "list_orders"])
+async def test_list_returning_tool_wrappers_smoke(client, tool):
+    # Exercise each list-returning tool's wrapper end-to-end (the one-connection
+    # refactor path), not just its underlying query. fastmcp wraps a list result
+    # as {"result": [...]}.
+    rows = (await client.call_tool(tool, {})).structured_content["result"]
+    assert isinstance(rows, list) and len(rows) > 0
 
 
 async def test_get_dashboard_data_bundles_every_widget(client):
