@@ -17,7 +17,11 @@ testability, ergonomics, and docs.
 
 ## Confirmed decisions
 
-1. **Launcher:** Python CLI (`argparse`, stdlib-only). No Docker.
+1. **Launcher:** Python CLI (`argparse`, stdlib-only). No Docker. **The Cloudflare
+   tunnel is mandatory** — `serve` always exposes the server over HTTPS and
+   **fails fast (non-zero exit + install hint) if `cloudflared` is not on PATH**,
+   without starting the server. No local-only serve mode; a bare local run stays
+   available via `uv run server.py` purely for dev / MCP Inspector.
 2. **Tests:** Python-only, deep. JS stays a static asset (its Python-checkable
    contract is covered). No JS toolchain.
 3. **Auth:** out of scope; document the public-exposure caveat.
@@ -71,16 +75,21 @@ Console script `mcp-apps` (via `[project.scripts]`) with two subcommands.
 
 ```
 uv run mcp-apps seed
-uv run mcp-apps serve [--tunnel | --no-tunnel] [--named HOST]
-                      [--tunnel-name NAME] [--host H] [--port P] [--path /mcp]
+uv run mcp-apps serve [--named HOST] [--tunnel-name NAME]
+                      [--host H] [--port P] [--path /mcp]
 ```
 
 - `seed` → `sales_dashboard.seed.main()`.
-- `serve` defaults to **`--no-tunnel`** (exposing publicly is explicit opt-in,
-  consistent with "no auth"). The quickstart uses `serve --tunnel`.
-- `--named HOST` → stable named tunnel (`--tunnel-name` default `mcp-demo`);
+- `serve` **always** starts the server *and* a Cloudflare tunnel — the tunnel is
+  not optional. Its first action is a `cloudflared` preflight: if the binary is
+  not found, print an install hint to stderr and exit non-zero **before** the
+  server starts.
+- Default is a **quick tunnel** (ephemeral `*.trycloudflare.com`). `--named HOST`
+  switches to a stable named tunnel (`--tunnel-name` default `mcp-demo`); its
   banner is `https://HOST{path}`, printed immediately (no URL parsing needed).
-- Root `server.py` / `seed.py` remain as one-line entrypoints.
+- Root `server.py` / `seed.py` remain one-line entrypoints. `uv run server.py`
+  runs the server **without** a tunnel — a dev/Inspector escape hatch only, not a
+  documented deployment mode.
 
 ### Pure helpers (unit-tested in isolation)
 - `parse_tunnel_url(line) -> str | None` — regex-extract a `*.trycloudflare.com`
@@ -93,6 +102,8 @@ uv run mcp-apps serve [--tunnel | --no-tunnel] [--named HOST]
   poll; tested against a real ephemeral listening socket.
 
 ### Glue (tested with injected fakes — no real processes)
+- `require_cloudflared(which=shutil.which) -> str` — return the resolved path, or
+  raise `SystemExit(2)` with an install hint. Called first thing in `serve`.
 - `_spawn_cloudflared(port, *, named, tunnel_name) -> subprocess.Popen` — builds
   argv (`tunnel --url http://localhost:PORT` quick, or
   `tunnel run --url ... NAME` named), merges stdout/stderr, text+line-buffered,
@@ -103,13 +114,15 @@ uv run mcp-apps serve [--tunnel | --no-tunnel] [--named HOST]
   first URL hit prints the banner and returns the connector URL. The critical,
   deterministic seam. (cloudflared assigns the quick-tunnel URL independently of
   upstream health, so this runs before the blocking server starts.)
-- `serve(*, tunnel, named, tunnel_name, host, port, path, stateless,
-  spawn_tunnel=_spawn_cloudflared, run_server=_run_server,
-  wait_for_port=wait_for_port, out=print)`:
-  1. no tunnel → print local URL, `run_server(...)` (blocks).
-  2. tunnel → `wait_for_port`; `proc = spawn_tunnel(...)`; `announce_tunnel(...)`;
-     start a daemon thread to keep draining `proc.stdout`; `try: run_server(...)`
-     `finally:` SIGTERM the process group, `proc.wait(grace)` then kill.
+- `serve(*, named, tunnel_name, host, port, path, stateless,
+  require=require_cloudflared, spawn_tunnel=_spawn_cloudflared,
+  run_server=_run_server, wait_for_port=wait_for_port, out=print)`:
+  1. `require()` — abort with install hint + non-zero exit if `cloudflared`
+     missing (server not started).
+  2. `wait_for_port`; `proc = spawn_tunnel(...)`; `announce_tunnel(...)` (named
+     mode prints its banner immediately instead); start a daemon thread to keep
+     draining `proc.stdout`; `try: run_server(...)` `finally:` SIGTERM the
+     process group, `proc.wait(grace)` then kill.
   3. `KeyboardInterrupt` around `run_server` → clean teardown, no traceback.
 
 Windows is not targeted by the launcher (matches the brew/cloudflared
@@ -152,10 +165,12 @@ tests/
 - `test_cli.py` — `parse_tunnel_url` (hit/miss/multiple); `build_connector_url`
   (slash normalisation); `format_banner` contains the URL; `wait_for_port` true
   on a real listening socket, false on timeout; `announce_tunnel` with a fake
-  proc emitting noise+URL → banner + return value; `serve` no-tunnel calls
-  `run_server` with right args and never spawns; `serve` quick-tunnel teardown
-  terminates the fake proc in `finally`; `serve` named-mode banner uses
-  `https://HOST{path}`; `KeyboardInterrupt` path tears down cleanly.
+  proc emitting noise+URL → banner + return value; `require_cloudflared` returns
+  the path when present and raises `SystemExit` with a hint when absent; `serve`
+  aborts (non-zero) and never spawns/serves when `cloudflared` is missing;
+  `serve` quick-tunnel teardown terminates the fake proc in `finally`; `serve`
+  named-mode banner uses `https://HOST{path}`; `KeyboardInterrupt` path tears
+  down cleanly.
 - `test_ui_assembly.py` — `build_dashboard_html`: no leftover `/*__…__*/`
   markers; embeds `window.__CONFIG__`/`window.__INITIAL__`; `_ui_version`
   changes when any asset's bytes change (monkeypatch `UI_DIR`) and is stable
@@ -179,14 +194,16 @@ Python-observable contract (marker substitution + hash-busting) is covered by
 - **README** (OSS quickstart):
   1. Title + one-line pitch + screenshot.
   2. Badges: MIT license, Python 3.11+ (static).
-  3. **60-second quickstart:** `uv sync` → `uv run mcp-apps seed` →
-     `uv run mcp-apps serve --tunnel` → paste the printed URL into Claude →
-     "open the sales dashboard."
+  3. **60-second quickstart:** install `cloudflared` (hard prerequisite) →
+     `uv sync` → `uv run mcp-apps seed` → `uv run mcp-apps serve` → paste the
+     printed HTTPS URL into Claude → "open the sales dashboard." (`serve` always
+     opens the tunnel; it stops with an install hint if `cloudflared` is absent.)
   4. Add it to Claude (connector + reconnect-after-restart note).
   5. Use it (prompts + live clicks).
   6. How it works (arch diagram).
   7. Customize (the `config.py` block).
-  8. Develop & test (`uv run pytest`, `ruff`, `mypy`; coverage).
+  8. Develop & test (`uv run pytest`, `ruff`, `mypy`; coverage; note
+     `uv run server.py` for a bare local server + MCP Inspector).
   9. Troubleshooting table (carry forward existing entries; add a public-exposure
      / no-auth caveat).
   10. **What we learned — SEP-1865 gotchas** (the hard-won list; the showcase).
@@ -205,9 +222,10 @@ stateful-session reconnect-after-restart constraint (claude.ai-side; documented)
 
 - `uv sync` installs (incl. dev group) on Python 3.11–3.13.
 - `uv run mcp-apps seed` builds the DB deterministically.
-- `uv run mcp-apps serve --tunnel` brings up server + tunnel and prints the
-  connector URL; Ctrl-C kills both with no orphaned `cloudflared` and no
-  traceback.
+- `uv run mcp-apps serve` brings up server + tunnel and prints the connector
+  URL; Ctrl-C kills both with no orphaned `cloudflared` and no traceback.
+- `serve` exits non-zero with an install hint when `cloudflared` is missing,
+  without starting the server.
 - `uv run pytest` is green with coverage ≥90% and needs no live server.
 - `uv run ruff check .` and `uv run mypy src` are clean.
 - A newcomer can follow the README quickstart end to end.
@@ -218,4 +236,3 @@ stateful-session reconnect-after-restart constraint (claude.ai-side; documented)
 ## Open questions
 
 1. dac.digital footer links to `https://dac.digital`? (assumed yes)
-2. `serve` default = `--no-tunnel` (explicit opt-in to expose)? (assumed yes)
