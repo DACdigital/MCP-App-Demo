@@ -142,3 +142,6 @@ tbody tr:hover { background: var(--surface-alt); }
   .kpis { grid-template-columns: repeat(2, 1fr); }
   .charts, .panels { grid-template-columns: 1fr; }
 }
+
+/* ── Footer ──────────────────────────────────────────────── */
+.appfoot { margin-top: 4px; text-align: center; font-size: 11px; color: var(--muted); }
