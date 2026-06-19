@@ -205,11 +205,20 @@ import pytest
 from sales_dashboard.db import connect
 
 
+def _make_db(path):
+    src = sqlite3.connect(path)
+    try:
+        src.executescript("CREATE TABLE t(a); INSERT INTO t VALUES (5);")
+        src.commit()
+    finally:
+        src.close()
+
+
 def test_connect_uses_explicit_path(tmp_path):
     db = tmp_path / "x.db"
-    sqlite3.connect(db).executescript("CREATE TABLE t(a); INSERT INTO t VALUES (1);")
+    _make_db(db)
     with connect(db) as conn:
-        assert conn.execute("SELECT a FROM t").fetchone()[0] == 1
+        assert conn.execute("SELECT a FROM t").fetchone()[0] == 5
 
 
 def test_connect_missing_db_raises_clear_error(tmp_path):
@@ -219,7 +228,7 @@ def test_connect_missing_db_raises_clear_error(tmp_path):
 
 def test_connect_rows_are_mapping(tmp_path):
     db = tmp_path / "y.db"
-    sqlite3.connect(db).executescript("CREATE TABLE t(a); INSERT INTO t VALUES (5);")
+    _make_db(db)
     with connect(db) as conn:
         row = conn.execute("SELECT a FROM t").fetchone()
         assert dict(row) == {"a": 5}
@@ -290,7 +299,6 @@ git commit -m "feat(db): connect() accepts an explicit path; default via resolve
 
 ```python
 # tests/unit/test_seed.py
-from sales_dashboard import config
 from sales_dashboard.db import connect
 from sales_dashboard.seed import main as seed_main
 
@@ -674,15 +682,31 @@ Expected: FAIL — current `_valid_region(region)` / `_resolve_range(date_from, 
 
 In `src/sales_dashboard/server.py`:
 
-(a) Fix imports — drop unused `Any`, add `sqlite3`:
+(a) Fix imports — add `sqlite3`; keep `Any` (now used in `dict[str, Any]` return
+annotations). Type the visibility constants as `Literal` lists so they satisfy
+`AppConfig`:
 
 ```python
 import hashlib
 import json
 import sqlite3
 from datetime import datetime
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 ```
+
+And replace `_BOTH = ["model", "app"]` with typed constants:
+
+```python
+_BOTH: list[Literal["app", "model"]] = ["model", "app"]
+_MODEL_ONLY: list[Literal["app", "model"]] = ["model"]
+```
+
+Use `visibility=_MODEL_ONLY` in `open_sales_dashboard` (not the bare `["model"]`).
+Annotate every tool's return as `dict[str, Any]` / `list[dict[str, Any]]`, and
+`_dashboard_payload(conn: sqlite3.Connection, df: str, dt: str, region: str | None)
+-> dict[str, Any]`. Wrap the long `list_orders` `product` parameter line so it
+stays ≤100 cols (ruff E501), e.g. put the `Annotated[...]` on its own indented
+line.
 
 (b) Replace `_valid_region` and `_resolve_range` (keep `_valid_date` as-is):
 
@@ -840,10 +864,15 @@ from datetime import datetime, timedelta
 Run: `uv run pytest tests/unit/test_validation.py tests/unit/test_queries.py -v`
 Expected: PASS (validation + queries all green).
 
-- [ ] **Step 5: Lint/type-check the touched modules**
+- [ ] **Step 5: Lint/type-check — all of `src` must now be clean**
 
-Run: `uv run ruff check src/sales_dashboard/server.py src/sales_dashboard/queries.py && uv run mypy src/sales_dashboard/server.py src/sales_dashboard/queries.py`
-Expected: no errors. (If mypy flags the `region` reassignment, it is the same `str | None` type — fine.)
+By this point the legacy data modules (`db.py`, `seed.py`, `queries.py`) are
+already typed, so finishing `server.py` makes the whole package pass.
+
+Run: `uv run ruff check . && uv run mypy src`
+Expected: **no errors** from either (mypy reports 0 over `src`; ruff clean over
+`src` + `tests`). If anything remains, fix it inline (proper annotations / line
+wraps — never weaken the config) and re-run until clean.
 
 - [ ] **Step 6: Commit**
 
