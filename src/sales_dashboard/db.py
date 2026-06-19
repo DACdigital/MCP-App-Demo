@@ -4,21 +4,24 @@ from __future__ import annotations
 
 import sqlite3
 from collections.abc import Iterable
+from pathlib import Path
 from typing import Any
 
-from .config import DB_PATH
+from .config import resolve_db_path
 
 
-def connect() -> sqlite3.Connection:
+def connect(db_path: Path | None = None) -> sqlite3.Connection:
     """Open a read-tuned connection with dict-like rows.
 
-    Raises a clear error if the DB hasn't been seeded yet.
+    Uses ``db_path`` when given, else ``config.resolve_db_path()`` (which honours
+    ``$MCP_DB_PATH``). Raises a clear error if the DB hasn't been seeded yet.
     """
-    if not DB_PATH.exists():
+    path = db_path or resolve_db_path()
+    if not path.exists():
         raise FileNotFoundError(
-            f"Sales DB not found at {DB_PATH}. Run `uv run seed.py` first."
+            f"Sales DB not found at {path}. Run `uv run mcp-apps seed` first."
         )
-    conn = sqlite3.connect(DB_PATH)
+    conn = sqlite3.connect(path)
     conn.row_factory = sqlite3.Row
     return conn
 
