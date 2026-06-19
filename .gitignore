@@ -9,9 +9,17 @@ wheels/
 # Virtual environments
 .venv
 
-# Local SQLite database (rebuild with `uv run seed.py`)
+# Local SQLite database (rebuild with `uv run mcp-apps seed`)
 db/*.db
 db/*.sqlite
 
 # Local dashboard previews
 db/preview.html
+
+# Test / coverage artifacts
+.coverage
+.coverage.*
+htmlcov/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
