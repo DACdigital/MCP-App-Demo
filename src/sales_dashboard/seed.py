@@ -204,17 +204,18 @@ def generate(conn: sqlite3.Connection) -> dict:
 
 
 def main() -> None:
-    C.DB_PATH.parent.mkdir(parents=True, exist_ok=True)
-    if C.DB_PATH.exists():
-        C.DB_PATH.unlink()
-    conn = sqlite3.connect(C.DB_PATH)
+    db_path = C.resolve_db_path()
+    db_path.parent.mkdir(parents=True, exist_ok=True)
+    if db_path.exists():
+        db_path.unlink()
+    conn = sqlite3.connect(db_path)
     try:
         conn.executescript(SCHEMA)
         summary = generate(conn)
     finally:
         conn.close()
 
-    print(f"Seeded {C.DB_PATH}")
+    print(f"Seeded {db_path}")
     for k, v in summary.items():
         print(f"  {k:12} {v}")
 
