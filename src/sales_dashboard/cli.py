@@ -129,6 +129,7 @@ def serve(*, named: str | None = None, tunnel_name: str = "mcp-demo",
           require: Callable[[], str] = require_cloudflared,
           spawn_tunnel: Callable[..., subprocess.Popen[str]] = _spawn_cloudflared,
           run_server: Callable[[str, int, str, bool], None] = _run_server,
+          wait_for_port: Callable[..., bool] = wait_for_port,
           out: Callable[[str], None] = print) -> None:
     """Run the server AND a Cloudflare tunnel; tear both down on exit."""
     host = host or C.SERVER_HOST
@@ -140,6 +141,9 @@ def serve(*, named: str | None = None, tunnel_name: str = "mcp-demo",
     holder: dict[str, subprocess.Popen[str] | None] = {"proc": None}
 
     def tunnel_worker() -> None:
+        # Wait for the server (main thread) to bind before cloudflared dials it,
+        # so the tunnel log isn't full of connection-refused retries.
+        wait_for_port("127.0.0.1", port)
         proc = spawn_tunnel(port, named=named, tunnel_name=tunnel_name)
         holder["proc"] = proc
         if named:

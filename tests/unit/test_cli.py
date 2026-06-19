@@ -126,6 +126,7 @@ def test_serve_quick_tunnel_runs_then_tears_down():
         require=lambda: "cloudflared",
         spawn_tunnel=lambda *a, **k: proc,
         run_server=lambda h, p, pa, st: rec.update(args=(h, p, pa, st)),
+        wait_for_port=lambda *a, **k: True,
         out=lambda *_: None,
     )
     assert rec["args"] == ("0.0.0.0", 8000, "/mcp", False)
@@ -139,6 +140,7 @@ def test_serve_named_prints_stable_banner():
         require=lambda: "cloudflared",
         spawn_tunnel=lambda *a, **k: FakeProc([]),
         run_server=lambda *a, **k: None,
+        wait_for_port=lambda *a, **k: True,
         out=out.append,
     )
     assert any("https://mcp-demo.example.com/mcp" in str(o) for o in out)
@@ -154,6 +156,7 @@ def test_serve_tears_down_on_keyboard_interrupt():
         require=lambda: "cloudflared",
         spawn_tunnel=lambda *a, **k: proc,
         run_server=interrupt,
+        wait_for_port=lambda *a, **k: True,
         out=lambda *_: None,
     )
     assert proc.terminated is True
