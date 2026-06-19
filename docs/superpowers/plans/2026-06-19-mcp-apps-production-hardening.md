@@ -100,8 +100,12 @@ ignore_missing_imports = true
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 asyncio_mode = "auto"
-addopts = "--cov=sales_dashboard --cov-report=term-missing --cov-fail-under=90"
 ```
+
+> Coverage is **not** in `addopts` on purpose: a baked-in `--cov-fail-under=90`
+> makes every per-task subset run (Tasks 2–14 each run a single test file) fail
+> the 90% gate even when the task's own tests pass. Coverage is enforced once, in
+> the final gate (Task 19), via an explicit `--cov` invocation.
 
 - [ ] **Step 2: Set the Python floor marker**
 
@@ -1521,7 +1525,7 @@ Expected: only matches inside `README.md` / `DEMO.md` (rewritten in Tasks 16/18)
 - [ ] **Step 3: Run the full suite**
 
 Run: `uv run pytest -q`
-Expected: all tests pass; coverage line printed.
+Expected: all tests pass. (Coverage is enforced only in the final gate, Task 19.)
 
 - [ ] **Step 4: Commit**
 
@@ -1905,9 +1909,10 @@ git commit -m "docs: rewrite DEMO for the CLI; add subtle dac.digital footer" \
 
 - [ ] **Step 1: Full quality gate**
 
-Run: `uv run ruff check . && uv run mypy src && uv run pytest`
+Run: `uv run ruff check . && uv run mypy src && uv run pytest --cov=src/sales_dashboard --cov-report=term-missing --cov-fail-under=90`
 Expected: ruff clean; mypy clean; pytest all green with **coverage ≥ 90%** (the
-`--cov-fail-under=90` gate passes). If mypy flags stragglers, fix them inline
+explicit `--cov-fail-under=90` gate passes — this is the only place the gate
+runs). If mypy flags stragglers, fix them inline
 (add/adjust type hints — do not weaken the config); re-run.
 
 - [ ] **Step 2: Determinism re-check**
