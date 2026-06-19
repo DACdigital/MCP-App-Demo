@@ -56,3 +56,37 @@ def wait_for_port(host: str, port: int, timeout: float = 10.0,
                 return True
         time.sleep(interval)
     return False
+
+
+def require_cloudflared(which: Callable[[str], str | None] = shutil.which) -> str:
+    """Return the cloudflared path, or print an install hint and exit non-zero."""
+    path = which("cloudflared")
+    if path is None:
+        sys.stderr.write(
+            "error: 'cloudflared' was not found on PATH.\n"
+            "The dashboard is served over a Cloudflare tunnel, so cloudflared is required.\n"
+            "Install it: "
+            "https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/\n"
+            "  macOS:  brew install cloudflared\n"
+        )
+        raise SystemExit(2)
+    return path
+
+
+def announce_tunnel(proc: subprocess.Popen[str], path: str, *,
+                    out: Callable[[str], None] = print,
+                    parse: Callable[[str], str | None] = parse_tunnel_url) -> str | None:
+    """Stream cloudflared output, print the connector banner on the first URL, drain to EOF."""
+    connector: str | None = None
+    assert proc.stdout is not None
+    for raw in proc.stdout:
+        line = raw.rstrip("\n")
+        out(line)
+        if connector is None:
+            url = parse(line)
+            if url:
+                connector = build_connector_url(url, path)
+                out(format_banner(connector))
+    if connector is None:
+        out("warning: tunnel URL not detected from cloudflared output")
+    return connector
