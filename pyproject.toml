@@ -48,4 +48,6 @@ ignore_missing_imports = true
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 asyncio_mode = "auto"
-addopts = "--cov=sales_dashboard --cov-report=term-missing --cov-fail-under=90"
+# Coverage is enforced once, in the final gate, via an explicit `pytest --cov ...
+# --cov-fail-under=90` invocation. Keeping it out of addopts means per-task subset
+# runs don't fail the 90% gate prematurely.
