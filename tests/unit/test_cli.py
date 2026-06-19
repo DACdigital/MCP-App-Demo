@@ -98,3 +98,77 @@ def test_announce_tunnel_warns_when_no_url():
     url = cli.announce_tunnel(FakeProc(["nothing\n", "useful\n"]), "/mcp", out=out.append)
     assert url is None
     assert any("not detected" in line for line in out)
+
+
+def test_serve_aborts_without_cloudflared():
+    calls = {"spawn": 0, "run": 0}
+
+    def boom():
+        raise SystemExit(2)
+
+    def _fake_spawn(*a, **k):
+        calls["spawn"] += 1
+        return FakeProc([])
+
+    def _fake_run(*a, **k):
+        calls["run"] += 1
+
+    with pytest.raises(SystemExit):
+        cli.serve(require=boom, spawn_tunnel=_fake_spawn, run_server=_fake_run)
+    assert calls == {"spawn": 0, "run": 0}
+
+
+def test_serve_quick_tunnel_runs_then_tears_down():
+    proc = FakeProc(["INF | https://x-y-1.trycloudflare.com |\n"])
+    rec = {}
+    cli.serve(
+        host="0.0.0.0", port=8000, path="/mcp",
+        require=lambda: "cloudflared",
+        spawn_tunnel=lambda *a, **k: proc,
+        run_server=lambda h, p, pa, st: rec.update(args=(h, p, pa, st)),
+        out=lambda *_: None,
+    )
+    assert rec["args"] == ("0.0.0.0", 8000, "/mcp", False)
+    assert proc.terminated is True
+
+
+def test_serve_named_prints_stable_banner():
+    out = []
+    cli.serve(
+        named="mcp-demo.example.com", path="/mcp",
+        require=lambda: "cloudflared",
+        spawn_tunnel=lambda *a, **k: FakeProc([]),
+        run_server=lambda *a, **k: None,
+        out=out.append,
+    )
+    assert any("https://mcp-demo.example.com/mcp" in str(o) for o in out)
+
+
+def test_serve_tears_down_on_keyboard_interrupt():
+    proc = FakeProc(["INF | https://a-b-2.trycloudflare.com |\n"])
+
+    def interrupt(*a, **k):
+        raise KeyboardInterrupt
+
+    cli.serve(
+        require=lambda: "cloudflared",
+        spawn_tunnel=lambda *a, **k: proc,
+        run_server=interrupt,
+        out=lambda *_: None,
+    )
+    assert proc.terminated is True
+
+
+def test_main_seed_invokes_seed(monkeypatch):
+    called = {"seed": 0}
+    monkeypatch.setattr("sales_dashboard.seed.main", lambda: called.__setitem__("seed", 1))
+    assert cli.main(["seed"]) == 0
+    assert called["seed"] == 1
+
+
+def test_main_serve_passes_flags(monkeypatch):
+    captured = {}
+    monkeypatch.setattr(cli, "serve", lambda **kw: captured.update(kw))
+    cli.main(["serve", "--named", "h.example.com", "--port", "9001"])
+    assert captured["named"] == "h.example.com"
+    assert captured["port"] == 9001

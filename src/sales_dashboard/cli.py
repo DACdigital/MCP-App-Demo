@@ -90,3 +90,106 @@ def announce_tunnel(proc: subprocess.Popen[str], path: str, *,
     if connector is None:
         out("warning: tunnel URL not detected from cloudflared output")
     return connector
+
+
+def _spawn_cloudflared(port: int, *, named: str | None,
+                       tunnel_name: str) -> subprocess.Popen[str]:  # pragma: no cover
+    """Launch cloudflared; quick tunnel by default, named tunnel when `named` is set."""
+    target = f"http://localhost:{port}"
+    if named:
+        argv = ["cloudflared", "tunnel", "run", "--url", target, tunnel_name]
+    else:
+        argv = ["cloudflared", "tunnel", "--url", target]
+    return subprocess.Popen(
+        argv, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+        text=True, bufsize=1, start_new_session=True,
+    )
+
+
+def _run_server(host: str, port: int, path: str, stateless: bool) -> None:  # pragma: no cover
+    from .server import run as run_server
+    run_server(host=host, port=port, path=path, stateless=stateless)
+
+
+def _terminate(proc: subprocess.Popen[str] | None, grace: float = 5.0) -> None:
+    """Stop cloudflared. start_new_session isolates it from terminal Ctrl-C, so we
+    must terminate it explicitly here."""
+    if proc is None or proc.poll() is not None:
+        return
+    proc.terminate()
+    try:
+        proc.wait(timeout=grace)
+    except Exception:  # pragma: no cover - timeout path
+        proc.kill()
+
+
+def serve(*, named: str | None = None, tunnel_name: str = "mcp-demo",
+          host: str | None = None, port: int | None = None, path: str | None = None,
+          stateless: bool = False,
+          require: Callable[[], str] = require_cloudflared,
+          spawn_tunnel: Callable[..., subprocess.Popen[str]] = _spawn_cloudflared,
+          run_server: Callable[[str, int, str, bool], None] = _run_server,
+          out: Callable[[str], None] = print) -> None:
+    """Run the server AND a Cloudflare tunnel; tear both down on exit."""
+    host = host or C.SERVER_HOST
+    port = port if port is not None else C.SERVER_PORT
+    path = path or C.SERVER_PATH
+
+    require()  # fail fast if cloudflared is missing (server never starts)
+
+    holder: dict[str, subprocess.Popen[str] | None] = {"proc": None}
+
+    def tunnel_worker() -> None:
+        proc = spawn_tunnel(port, named=named, tunnel_name=tunnel_name)
+        holder["proc"] = proc
+        if named:
+            out(format_banner(build_connector_url(f"https://{named}", path)))
+            assert proc.stdout is not None
+            for raw in proc.stdout:  # just echo/drain; URL is already known
+                out(raw.rstrip("\n"))
+        else:
+            out(f"Opening Cloudflare quick tunnel to http://localhost:{port} …")
+            announce_tunnel(proc, path, out=out)
+
+    worker = threading.Thread(target=tunnel_worker, daemon=True)
+    worker.start()
+    try:
+        run_server(host, port, path, stateless)
+    except KeyboardInterrupt:
+        out("\nShutting down …")
+    finally:
+        worker.join(timeout=5)
+        _terminate(holder["proc"])
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(
+        prog="mcp-apps",
+        description="Seed the sales DB, or serve the dashboard over a Cloudflare tunnel.",
+    )
+    sub = parser.add_subparsers(dest="cmd", required=True)
+    sub.add_parser("seed", help="Build the deterministic SQLite database")
+
+    p = sub.add_parser("serve", help="Serve over a Cloudflare tunnel (cloudflared required)")
+    p.add_argument("--named", metavar="HOST", default=None,
+                   help="Use a stable named tunnel mapped to this hostname")
+    p.add_argument("--tunnel-name", default="mcp-demo",
+                   help="cloudflared named-tunnel name (with --named)")
+    p.add_argument("--host", default=None)
+    p.add_argument("--port", type=int, default=None)
+    p.add_argument("--path", default=None)
+
+    args = parser.parse_args(argv)
+    if args.cmd == "seed":
+        from .seed import main as seed_main
+        seed_main()
+        return 0
+    if args.cmd == "serve":
+        serve(named=args.named, tunnel_name=args.tunnel_name,
+              host=args.host, port=args.port, path=args.path)
+        return 0
+    return 1  # pragma: no cover - argparse enforces a subcommand
+
+
+if __name__ == "__main__":  # pragma: no cover
+    raise SystemExit(main())
