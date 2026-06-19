@@ -119,9 +119,11 @@ restart `serve` and reconnect the connector.
 ## Develop & test
 
 ```bash
-uv run pytest                       # full suite (unit + in-memory integration); enforces coverage
+uv run pytest                       # full suite (unit + in-memory integration)
 uv run ruff check .                 # lint
 uv run mypy src                     # type-check
+# coverage gate (the suite keeps ≥90%):
+uv run pytest --cov=src/sales_dashboard --cov-report=term-missing --cov-fail-under=90
 ```
 
 Tests need **no running server** — integration tests drive the server in-memory
