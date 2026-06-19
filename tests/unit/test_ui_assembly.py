@@ -1,0 +1,26 @@
+# tests/unit/test_ui_assembly.py
+import shutil
+
+from sales_dashboard import config as C
+from sales_dashboard import server
+
+
+def test_build_html_substitutes_all_markers():
+    html = server.build_dashboard_html()
+    assert "/*__" not in html          # no leftover template markers
+    assert "window.__CONFIG__ =" in html
+    assert "window.__INITIAL__ =" in html
+    assert "<title>Sales Dashboard</title>" in html
+
+
+def test_ui_version_is_stable_and_busts_on_change(monkeypatch, tmp_path):
+    # Copy the real UI assets into a temp dir and point _ui_version at it.
+    dst = tmp_path / "ui"
+    shutil.copytree(C.UI_DIR, dst)
+    monkeypatch.setattr(server.C, "UI_DIR", dst)
+
+    v1 = server._ui_version()
+    assert server._ui_version() == v1          # stable for identical bytes
+
+    (dst / "app.js").write_text((dst / "app.js").read_text() + "\n// tweak\n")
+    assert server._ui_version() != v1          # busts when an asset changes
