@@ -17,7 +17,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[2]
 DB_PATH = PROJECT_ROOT / "db" / "sales.db"
 UI_DIR = Path(__file__).resolve().parent / "ui"
 
-# ── Server (override via env in scripts/run_server.sh) ───────────────────────
+# ── Server (override via MCP_HOST / MCP_PORT / MCP_PATH env vars) ───────────
 SERVER_HOST = "0.0.0.0"
 SERVER_PORT = 8000
 SERVER_PATH = "/mcp"
