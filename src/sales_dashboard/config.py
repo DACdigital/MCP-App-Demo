@@ -9,6 +9,7 @@
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 # ── Paths ───────────────────────────────────────────────────────────────────
@@ -87,3 +88,9 @@ THEME = {
     "chart_fill": "rgba(79, 70, 229, 0.12)",
     "font": "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
 }
+
+
+def resolve_db_path() -> Path:
+    """The DB path to use: ``$MCP_DB_PATH`` when set (tests/overrides), else the default."""
+    env = os.environ.get("MCP_DB_PATH")
+    return Path(env) if env else DB_PATH
