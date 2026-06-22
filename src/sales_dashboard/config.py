@@ -71,22 +71,27 @@ CATEGORY_PRICE_BANDS = {
     "Add-ons": (200, 2500),
 }
 
-# ── Theme (light neutral + indigo accent) ────────────────────────────────────
-# Injected into the dashboard CSS at resource-build time.
+# ── Theme (dac.digital — light neutral + orange→magenta gradient) ────────────
+# Injected into the dashboard CSS (as --custom-properties) and into
+# window.__CONFIG__.theme (so charts.js can read the gradient stops).
 THEME = {
-    "bg": "#f6f7f9",
+    "bg": "#f5f5f5",
     "surface": "#ffffff",
-    "surface_alt": "#fbfbfd",
-    "border": "#e6e8ec",
-    "text": "#10131a",
-    "muted": "#6b7280",
-    "accent": "#4f46e5",       # indigo
-    "accent_soft": "#eef2ff",
-    "positive": "#16a34a",
-    "negative": "#dc2626",
-    "grid": "#eceef2",
-    "chart_fill": "rgba(79, 70, 229, 0.12)",
-    "font": "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
+    "surface_alt": "#fafafa",
+    "border": "#e6e6e6",
+    "text": "#2d2d2d",
+    "muted": "#787878",
+    "accent": "#ff2882",        # dac magenta — links, selected, focus, sort
+    "accent_soft": "#ffeaf2",   # pink wash for hover / selected backgrounds
+    "positive": "#16a34a",      # green — growth (KPI delta up)
+    "negative": "#ff3f44",      # dac coral-red — KPI delta down / errors
+    "grid": "#eeeeee",
+    "grad_from": "#ff5508",     # hero gradient — orange
+    "grad_to": "#ff27b8",       # hero gradient — magenta
+    "font": (
+        "'Poppins', -apple-system, BlinkMacSystemFont, 'Segoe UI', "
+        "Roboto, Helvetica, Arial, sans-serif"
+    ),
 }
 
 

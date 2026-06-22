@@ -25,3 +25,13 @@ async def test_resource_html_is_fully_assembled(client):
     html = read[0].text
     assert "/*__" not in html
     assert "window.__INITIAL__ =" in html
+
+
+async def test_resource_declares_google_fonts_csp(client):
+    # Poppins loads from Google Fonts; the resource must declare those origins so
+    # a host that honors the CSP doesn't block the font request.
+    resources = {str(r.uri): r for r in await client.list_resources()}
+    csp = _meta_of(resources[DASHBOARD_URI]).get("ui", {}).get("csp", {})
+    domains = csp.get("resourceDomains", [])
+    assert "https://fonts.googleapis.com" in domains
+    assert "https://fonts.gstatic.com" in domains

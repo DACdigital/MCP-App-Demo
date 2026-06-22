@@ -3,6 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap">
 <title>Sales Dashboard</title>
 <style>
 :root {
@@ -15,7 +18,10 @@
 <div id="app">
   <header class="topbar">
     <div class="title-wrap">
-      <h1>Sales Dashboard</h1>
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="dacMark" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff5508"/><stop offset="1" stop-color="#ff27b8"/></linearGradient></defs><circle cx="16" cy="16" r="15" fill="url(#dacMark)"/><g stroke="#fff" stroke-width="1.4" stroke-linecap="round" opacity=".9"><line x1="11" y1="12.5" x2="20.5" y2="11"/><line x1="20.5" y1="11" x2="15.5" y2="21"/><line x1="11" y1="12.5" x2="15.5" y2="21"/></g><g fill="#fff"><circle cx="11" cy="12.5" r="2.5"/><circle cx="20.5" cy="11" r="2.5"/><circle cx="15.5" cy="21" r="2.5"/></g></svg></span>
+        <h1>Sales Dashboard</h1>
+      </div>
       <p class="subtitle" id="period-label">—</p>
     </div>
     <div class="controls">
@@ -39,6 +45,8 @@
       </label>
     </div>
   </header>
+
+  <div class="brand-rule" aria-hidden="true"></div>
 
   <div class="chips" id="chips"></div>
 
@@ -96,7 +104,7 @@
 
   <div class="loading" id="loading" hidden><div class="spinner"></div></div>
   <div class="error-banner" id="error" hidden></div>
-  <footer class="appfoot">Sales Dashboard · built by dac.digital</footer>
+  <footer class="appfoot"><span class="foot-dot" aria-hidden="true"></span> Sales Dashboard · built by <strong>dac.digital</strong></footer>
 </div>
 
 <script>

@@ -17,7 +17,7 @@ from datetime import datetime
 from typing import Annotated, Any, Literal
 
 from fastmcp import FastMCP
-from fastmcp.apps import AppConfig
+from fastmcp.apps import AppConfig, ResourceCSP
 from pydantic import Field
 
 from . import config as C
@@ -263,7 +263,15 @@ def build_dashboard_html() -> str:
 # which silently prevents the app iframe from mounting.
 @mcp.resource(
     DASHBOARD_URI,
-    app=AppConfig(),
+    # Allowlist Google Fonts so the sandboxed iframe can load Poppins (see the
+    # <link> in ui/dashboard.html). ResourceCSP only declares allowed *domains*
+    # (resource_domains => script/style/img/font origins) — there is no `data:`
+    # knob, so the font must come from a domain, not an inline base64 @font-face.
+    app=AppConfig(
+        csp=ResourceCSP(
+            resource_domains=["https://fonts.googleapis.com", "https://fonts.gstatic.com"],
+        ),
+    ),
     name="Sales Dashboard",
     description="Interactive sales analytics dashboard",
 )

@@ -3,12 +3,23 @@
   "use strict";
   const NS = "http://www.w3.org/2000/svg";
   const theme = (window.__CONFIG__ && window.__CONFIG__.theme) || {};
+  const GRAD_FROM = theme.grad_from || "#ff5508";
+  const GRAD_TO = theme.grad_to || "#ff27b8";
 
   function svg(tag, attrs, text) {
     const el = document.createElementNS(NS, tag);
     for (const k in attrs) el.setAttribute(k, attrs[k]);
     if (text != null) el.textContent = text;
     return el;
+  }
+
+  // A <linearGradient> the brand uses across charts. `vertical` flips the axis.
+  function gradient(id, vertical, stops) {
+    const g = svg("linearGradient", vertical
+      ? { id, x1: "0", y1: "0", x2: "0", y2: "1" }
+      : { id, x1: "0", y1: "0", x2: "1", y2: "0" });
+    stops.forEach((s) => g.appendChild(svg("stop", s)));
+    return g;
   }
 
   // Compact money for axis/labels: $1.2M, $940K, $530.
@@ -36,6 +47,18 @@
     const root = svg("svg", { viewBox: `0 0 ${W} ${H}`, role: "img" });
     if (!series || !series.length) { container.appendChild(root); return; }
 
+    // brand gradients: a left→right stroke and a soft vertical area fade
+    const defs = svg("defs", {});
+    defs.appendChild(gradient("dacLine", false, [
+      { offset: "0", "stop-color": GRAD_FROM },
+      { offset: "1", "stop-color": GRAD_TO },
+    ]));
+    defs.appendChild(gradient("dacArea", true, [
+      { offset: "0", "stop-color": GRAD_TO, "stop-opacity": "0.20" },
+      { offset: "1", "stop-color": GRAD_TO, "stop-opacity": "0" },
+    ]));
+    root.appendChild(defs);
+
     const innerW = W - padL - padR, innerH = H - padT - padB;
     const maxV = niceMax(Math.max(...series.map((d) => d.revenue)));
     const x = (i) => padL + (series.length === 1 ? innerW / 2 : (i / (series.length - 1)) * innerW);
@@ -58,11 +81,11 @@
       }
     });
 
-    // area + line
+    // area + line (brand gradient)
     const linePts = series.map((d, i) => `${x(i)},${y(d.revenue)}`).join(" ");
     const areaPts = `${padL},${y(0)} ${linePts} ${x(series.length - 1)},${y(0)}`;
-    root.appendChild(svg("polygon", { points: areaPts, fill: theme.chart_fill, stroke: "none" }));
-    root.appendChild(svg("polyline", { points: linePts, fill: "none", stroke: theme.accent, "stroke-width": 2.5, "stroke-linejoin": "round", "stroke-linecap": "round" }));
+    root.appendChild(svg("polygon", { points: areaPts, fill: "url(#dacArea)", stroke: "none" }));
+    root.appendChild(svg("polyline", { points: linePts, fill: "none", stroke: "url(#dacLine)", "stroke-width": 3, "stroke-linejoin": "round", "stroke-linecap": "round" }));
 
     // dots w/ native tooltip
     series.forEach((d, i) => {
@@ -81,6 +104,14 @@
     const W = 420, H = 260, padL = 56, padR = 12, padT = 16, padB = 34;
     const root = svg("svg", { viewBox: `0 0 ${W} ${H}`, role: "img" });
     if (!data || !data.length) { container.appendChild(root); return; }
+
+    // brand gradient for the bars (top→bottom orange→magenta)
+    const defs = svg("defs", {});
+    defs.appendChild(gradient("dacBar", true, [
+      { offset: "0", "stop-color": GRAD_FROM },
+      { offset: "1", "stop-color": GRAD_TO },
+    ]));
+    root.appendChild(defs);
 
     const innerW = W - padL - padR, innerH = H - padT - padB;
     const maxV = niceMax(Math.max(...data.map((d) => d.revenue)));
@@ -103,7 +134,7 @@
       const g = svg("g", { style: "cursor:pointer" });
       const rect = svg("rect", {
         x: cx - bw / 2, y: y(d.revenue), width: bw, height: Math.max(0, bh),
-        rx: 6, fill: theme.accent, opacity: dimmed ? 0.35 : 1,
+        rx: 7, fill: "url(#dacBar)", opacity: dimmed ? 0.32 : 1,
       });
       rect.appendChild(svg("title", {}, `${d.region}: ${money(d.revenue)} · ${d.orders} orders`));
       g.appendChild(rect);
