@@ -3,7 +3,7 @@
   "use strict";
   const NS = "http://www.w3.org/2000/svg";
   const theme = (window.__CONFIG__ && window.__CONFIG__.theme) || {};
-  const GRAD_FROM = theme.grad_from || "#ff5508";
+  const GRAD_FROM = theme.grad_from || "#ff5308";
   const GRAD_TO = theme.grad_to || "#ff27b8";
 
   function svg(tag, attrs, text) {

@@ -86,7 +86,7 @@ THEME = {
     "positive": "#16a34a",      # green — growth (KPI delta up)
     "negative": "#ff3f44",      # dac coral-red — KPI delta down / errors
     "grid": "#eeeeee",
-    "grad_from": "#ff5508",     # hero gradient — orange
+    "grad_from": "#ff5308",     # hero gradient — orange (matches the dac logo)
     "grad_to": "#ff27b8",       # hero gradient — magenta
     "font": (
         "'Poppins', -apple-system, BlinkMacSystemFont, 'Segoe UI', "
