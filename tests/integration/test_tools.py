@@ -50,3 +50,25 @@ async def test_open_dashboard_returns_applied_filters_and_data(client):
     res = (await client.call_tool("open_sales_dashboard", {"region": "NA"})).structured_content
     assert res["applied_filters"]["region"] == "NA"
     assert res["data"]["summary"]["revenue"] > 0
+
+
+async def test_view_backing_tools_expose_required_keys(client):
+    # Each tab renders from its own granular tool. Guard the exact keys the UI reads
+    # so a query refactor can't silently break a view. (list tools → {"result": [...]})
+    products = (await client.call_tool("top_products", {})).structured_content["result"]
+    assert products and {"product", "category", "revenue", "units"} <= set(products[0])
+
+    reps = (await client.call_tool("sales_by_rep", {})).structured_content["result"]
+    assert reps and {"rep", "region", "revenue", "orders"} <= set(reps[0])
+
+    months = (await client.call_tool("sales_by_month", {})).structured_content["result"]
+    assert months and {"month", "revenue"} <= set(months[0])
+
+    regions = (await client.call_tool("sales_by_region", {})).structured_content["result"]
+    assert regions and {"region", "revenue"} <= set(regions[0])
+
+    orders = (await client.call_tool("list_orders", {})).structured_content["result"]
+    assert orders and {"date", "customer", "region", "rep", "units", "total"} <= set(orders[0])
+
+    summary = (await client.call_tool("get_sales_summary", {})).structured_content
+    assert {"revenue", "orders", "aov", "units", "deltas"} <= set(summary)
