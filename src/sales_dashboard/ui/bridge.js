@@ -126,6 +126,12 @@ window.MCPApp = (function () {
     measure(); // fire one immediately so the host can size + reveal the app
     try {
       const ro = new ResizeObserver(measure);
+      // html/body are pinned to height:100% (the iframe's own height), so they
+      // only resize when the HOST resizes us — never when our content changes.
+      // Also observe the in-flow content root, whose height DOES track content,
+      // so tab switches / lazy data loads re-measure and the iframe reflows.
+      const root = document.getElementById("app") || document.body.firstElementChild;
+      if (root) ro.observe(root);
       ro.observe(document.documentElement);
       ro.observe(document.body);
     } catch (_) { /* ResizeObserver unavailable — the initial measure still ran */ }

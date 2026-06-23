@@ -42,3 +42,13 @@ def test_dashboard_includes_dev_readout():
 def test_bridge_exposes_onActivity_hook():
     html = server.build_dashboard_html()
     assert "onActivity" in html  # readout subscribes to tool-call + size events
+
+
+def test_resize_observer_tracks_content_container():
+    # html/body are pinned to height:100% (the iframe's height), so they never
+    # resize when our *content* does — only when the host resizes the iframe.
+    # The bridge must also observe the in-flow content root (#app), whose height
+    # tracks content, or tab switches / data loads won't re-fire size-changed.
+    html = server.build_dashboard_html()
+    assert "ResizeObserver" in html
+    assert 'getElementById("app")' in html
