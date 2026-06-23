@@ -24,3 +24,16 @@ def test_ui_version_is_stable_and_busts_on_change(monkeypatch, tmp_path):
 
     (dst / "app.js").write_text((dst / "app.js").read_text() + "\n// tweak\n")
     assert server._ui_version() != v1          # busts when an asset changes
+
+
+def test_dashboard_renders_four_view_tabs():
+    html = server.build_dashboard_html()
+    for view in ("overview", "products", "reps", "orders"):
+        assert f'data-view="{view}"' in html, f"missing tab for {view}"
+        assert f'id="view-{view}"' in html, f"missing container for {view}"
+
+
+def test_dashboard_includes_dev_readout():
+    html = server.build_dashboard_html()
+    assert 'id="dev-readout"' in html
+    assert 'id="dev-pill"' in html
