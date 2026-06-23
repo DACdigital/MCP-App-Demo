@@ -21,6 +21,9 @@ window.MCPApp = (function () {
   const pending = new Map();
   const handlers = { toolResult: null, toolInput: null, sizeChanged: null, teardown: null };
   let ready = false;
+  let activity = null; // optional observer (the dev readout) for calls + size events
+  function emit(ev) { if (activity) { try { activity(ev); } catch (_) { /* never break the bridge */ } } }
+  function now() { return (window.performance && performance.now) ? performance.now() : 0; }
 
   function post(msg) {
     console.log("[mcp-app] ⇒ host:", msg);
@@ -114,6 +117,7 @@ window.MCPApp = (function () {
         html.style.height = prev;
         const width = Math.ceil(window.innerWidth);
         if (width !== lastW || height !== lastH) {
+          emit({ kind: "size", from: lastW + "×" + lastH, to: width + "×" + height });
           lastW = width; lastH = height;
           sendSizeChanged(width, height);
         }
@@ -153,8 +157,17 @@ window.MCPApp = (function () {
   }
 
   async function callTool(name, args) {
-    const result = await rpc("tools/call", { name, arguments: args || {} });
-    return unwrap(result);
+    const t0 = now();
+    emit({ kind: "call-start", name: name, args: args || {} });
+    try {
+      const result = await rpc("tools/call", { name: name, arguments: args || {} });
+      const data = unwrap(result);
+      emit({ kind: "call-end", name: name, ms: Math.round(now() - t0), result: data });
+      return data;
+    } catch (e) {
+      emit({ kind: "call-error", name: name, ms: Math.round(now() - t0), error: e.message });
+      throw e;
+    }
   }
 
   return {
@@ -164,6 +177,7 @@ window.MCPApp = (function () {
     onToolResult: (fn) => { handlers.toolResult = fn; },
     onToolInput: (fn) => { handlers.toolInput = fn; },
     onSizeChanged: (fn) => { handlers.sizeChanged = fn; },
+    onActivity: (fn) => { activity = fn; },
     onTeardown: (fn) => { handlers.teardown = fn; },
     isReady: () => ready,
   };

@@ -37,3 +37,8 @@ def test_dashboard_includes_dev_readout():
     html = server.build_dashboard_html()
     assert 'id="dev-readout"' in html
     assert 'id="dev-pill"' in html
+
+
+def test_bridge_exposes_onActivity_hook():
+    html = server.build_dashboard_html()
+    assert "onActivity" in html  # readout subscribes to tool-call + size events
