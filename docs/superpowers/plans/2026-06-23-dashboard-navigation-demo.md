@@ -571,6 +571,10 @@ This replaces `render()` / `refresh()` / `refreshOrders()` with a hash router, a
     setLoading(true);
     try {
       const data = await fetchView(view);
+      // A newer filter change may have superseded this in-flight fetch (responses
+      // can arrive out of order over a tunnel). Drop the stale result so we never
+      // cache/paint rows under the wrong filter signature.
+      if (sig !== filterSig()) return;
       cache[view] = { sig: sig, data: data }; // cache only on success
       renderView(view, data);
     } catch (e) {

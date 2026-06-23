@@ -1,22 +1,26 @@
-/* Dashboard wiring: filters → live tool calls → re-render. */
+/* Dashboard wiring: tabbed views → per-view live tool calls → re-render.
+   Each non-Overview view lazy-fetches its OWN tool on first visit (cached per
+   filter signature); Overview paints instantly from embedded __INITIAL__. */
 (function () {
   "use strict";
 
   const CFG = window.__CONFIG__ || {};
   const $ = (sel) => document.querySelector(sel);
+  const VIEWS = ["overview", "products", "reps", "orders"];
 
   // ── state ──────────────────────────────────────────────────────────────────
   const state = {
     date_from: CFG.defaultFrom,
     date_to: CFG.defaultTo,
     region: null,
-    product: null,        // product filter applies to the orders table only
+    product: null,        // product filter applies to the orders view only
     sortKey: "date",
     sortDir: "desc",
     search: "",
   };
-  let lastData = window.__INITIAL__ || null;
-  let ordersCache = [];   // current order rows (client-side sort/search)
+  let activeView = "overview";
+  const cache = {};         // cache[view] = { sig, data }; only set on success
+  let ordersCache = [];     // current order rows (client-side sort/search)
 
   // ── formatting ─────────────────────────────────────────────────────────────
   const fullMoney = new Intl.NumberFormat(undefined, {
@@ -26,7 +30,20 @@
   const money = (n) => (window.Charts ? window.Charts.money(n) : "$" + n);
   const fullMoneyStr = (n) => fullMoney.format(n || 0);
 
-  // ── filter chips ───────────────────────────────────────────────────────────
+  function esc(s) {
+    return String(s).replace(/[&<>"]/g, (c) =>
+      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  }
+
+  // fastmcp wraps list-returning tools as {result:[...]}; embedded __INITIAL__
+  // arrives as bare arrays. Normalise both to a plain array.
+  function asRows(r) {
+    if (Array.isArray(r)) return r;
+    if (r && Array.isArray(r.result)) return r.result;
+    return [];
+  }
+
+  // ── filter chips (global) ────────────────────────────────────────────────
   function renderChips() {
     const wrap = $("#chips");
     wrap.innerHTML = "";
@@ -56,6 +73,7 @@
   }
 
   function renderKpis(s) {
+    if (!s) return;
     const d = s.deltas || {};
     renderKpi("kpi-revenue", money(s.revenue), d.revenue);
     renderKpi("kpi-orders", fmtInt.format(s.orders), d.orders);
@@ -129,43 +147,56 @@
     });
   }
 
-  function esc(s) {
-    return String(s).replace(/[&<>"]/g, (c) =>
-      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-  }
-
-  // ── full render from a dashboard payload ────────────────────────────────────
-  function render(data) {
+  // ── per-view render (reuses the helpers above) ──────────────────────────────
+  function renderView(view, data) {
     if (!data) return;
-    lastData = data;
-    if (data.filters) {
-      state.date_from = data.filters.date_from;
-      state.date_to = data.filters.date_to;
-      if (data.filters.region !== undefined) state.region = data.filters.region;
+    if (view === "overview") {
+      renderKpis(data.summary);
+      window.Charts.line($("#chart-month"), data.by_month);
+      window.Charts.bars($("#chart-region"), data.by_region, {
+        selected: state.region,
+        onSelect: (region) => setRegion(state.region === region ? null : region),
+      });
+    } else if (view === "products") {
+      rankedList($("#top-products"), data.top_products, {
+        name: (r) => r.product, sub: (r) => `${r.category} · ${fmtInt.format(r.units)} units`,
+        onClick: (r) => setProduct(state.product === r.product ? null : r.product),
+        selected: (r) => r.product === state.product,
+      });
+    } else if (view === "reps") {
+      rankedList($("#rep-board"), data.by_rep, {
+        name: (r) => r.rep, sub: (r) => `${r.region} · ${fmtInt.format(r.orders)} orders`,
+      });
+    } else if (view === "orders") {
+      ordersCache = data.orders || [];
+      renderOrders();
     }
-    $("#period-label").textContent = `${state.date_from} → ${state.date_to}` +
-      (state.region ? ` · ${state.region}` : " · all regions");
-    syncControls();
-    renderChips();
-    renderKpis(data.summary);
-    window.Charts.line($("#chart-month"), data.by_month);
-    window.Charts.bars($("#chart-region"), data.by_region, {
-      selected: state.region,
-      onSelect: (region) => setRegion(state.region === region ? null : region),
-    });
-    rankedList($("#top-products"), data.top_products, {
-      name: (r) => r.product, sub: (r) => `${r.category} · ${fmtInt.format(r.units)} units`,
-      onClick: (r) => setProduct(state.product === r.product ? null : r.product),
-      selected: (r) => r.product === state.product,
-    });
-    rankedList($("#rep-board"), data.by_rep, {
-      name: (r) => r.rep, sub: (r) => `${r.region} · ${fmtInt.format(r.orders)} orders`,
-    });
-    ordersCache = data.orders || [];
-    renderOrders();
   }
 
-  // ── live data fetches via the bridge ────────────────────────────────────────
+  // ── per-view fetch (each view calls its OWN tool) ───────────────────────────
+  function filterSig() { return `${state.date_from}|${state.date_to}|${state.region}`; }
+
+  async function fetchView(view) {
+    const f = { date_from: state.date_from, date_to: state.date_to, region: state.region };
+    if (view === "overview") {
+      const [summary, byMonth, byRegion] = await Promise.all([
+        MCPApp.callTool("get_sales_summary", f),
+        MCPApp.callTool("sales_by_month", f),
+        MCPApp.callTool("sales_by_region", { date_from: f.date_from, date_to: f.date_to }),
+      ]);
+      return { summary: summary, by_month: asRows(byMonth), by_region: asRows(byRegion) };
+    }
+    if (view === "products")
+      return { top_products: asRows(await MCPApp.callTool("top_products", { ...f, limit: 8 })) };
+    if (view === "reps")
+      return { by_rep: asRows(await MCPApp.callTool("sales_by_rep", f)) };
+    if (view === "orders")
+      return { orders: asRows(await MCPApp.callTool("list_orders",
+        { ...f, product: state.product, limit: 100, sort: "date_desc" })) };
+    return {};
+  }
+
+  // ── loading / error ─────────────────────────────────────────────────────────
   let inflight = 0;
   function setLoading(on) {
     inflight += on ? 1 : -1;
@@ -179,47 +210,65 @@
     showError._t = setTimeout(() => { e.hidden = true; }, 5000);
   }
 
-  async function refresh() {
+  // ── ensure a view's data is present (cache-or-fetch), then render ───────────
+  async function ensureView(view, opts) {
+    const force = !!(opts && opts.force);
+    const sig = filterSig();
+    if (!force && cache[view] && cache[view].sig === sig) {
+      renderView(view, cache[view].data);
+      return;
+    }
     setLoading(true);
     try {
-      const data = await MCPApp.callTool("get_dashboard_data", {
-        date_from: state.date_from, date_to: state.date_to, region: state.region,
-      });
-      // product filter only affects the orders table → separate live call
-      render(data);
-      if (state.product) await refreshOrders();
+      const data = await fetchView(view);
+      // A newer filter change may have superseded this in-flight fetch (responses
+      // can arrive out of order over a tunnel). Drop the stale result so we never
+      // cache/paint rows under the wrong filter signature.
+      if (sig !== filterSig()) return;
+      cache[view] = { sig: sig, data: data }; // cache only on success
+      renderView(view, data);
     } catch (e) {
       console.error(e);
-      showError("Could not load data: " + e.message);
+      showError("Could not load " + view + ": " + e.message);
     } finally {
       setLoading(false);
     }
   }
 
-  async function refreshOrders() {
-    setLoading(true);
-    try {
-      ordersCache = await MCPApp.callTool("list_orders", {
-        date_from: state.date_from, date_to: state.date_to,
-        region: state.region, product: state.product, limit: 100, sort: "date_desc",
-      }) || [];
-      renderOrders();
-      renderChips();
-    } catch (e) {
-      showError("Could not filter orders: " + e.message);
-    } finally {
-      setLoading(false);
-    }
+  function invalidateAll() { VIEWS.forEach((v) => { delete cache[v]; }); }
+
+  // ── routing (hash ↔ active view) ────────────────────────────────────────────
+  function go(view) {
+    if (!VIEWS.includes(view)) view = "overview";
+    activeView = view;
+    document.querySelectorAll(".tab").forEach((b) =>
+      b.classList.toggle("active", b.dataset.view === view));
+    VIEWS.forEach((v) => { document.getElementById("view-" + v).hidden = v !== view; });
+    ensureView(view);
+  }
+  function routeFromHash() {
+    const v = (location.hash || "#overview").slice(1);
+    go(VIEWS.includes(v) ? v : "overview");
   }
 
   // ── filter setters ───────────────────────────────────────────────────────
-  function setRegion(region) { state.region = region; clearPreset(); refresh(); }
+  function updatePeriodLabel() {
+    $("#period-label").textContent = `${state.date_from} → ${state.date_to}` +
+      (state.region ? ` · ${state.region}` : " · all regions");
+  }
+  function onGlobalFilterChange() {
+    syncControls(); renderChips(); updatePeriodLabel();
+    invalidateAll();
+    ensureView(activeView, { force: true });
+  }
+  function setRegion(region) { state.region = region; clearPreset(); onGlobalFilterChange(); }
+  function setRange(from, to) { state.date_from = from; state.date_to = to; onGlobalFilterChange(); }
   function setProduct(product) {
     state.product = product;
     renderChips();
-    refreshOrders();
+    delete cache.orders;                       // product affects only the orders view
+    if (activeView === "orders") ensureView("orders", { force: true });
   }
-  function setRange(from, to) { state.date_from = from; state.date_to = to; refresh(); }
 
   function applyPreset(months) {
     const max = CFG.bounds.max;
@@ -258,6 +307,10 @@
       });
     });
 
+    // tab clicks drive the hash; routeFromHash() does the actual view switch
+    document.querySelectorAll(".tab").forEach((b) =>
+      b.addEventListener("click", () => { location.hash = "#" + b.dataset.view; }));
+
     $("#orders-search").addEventListener("input", (e) => { state.search = e.target.value; renderOrders(); });
     document.querySelectorAll("th.sortable").forEach((th) => {
       th.addEventListener("click", () => {
@@ -274,17 +327,40 @@
     console.log("[mcp-app] view booting; initial rows:",
       (window.__INITIAL__ && window.__INITIAL__.orders || []).length);
     buildControls();
-    // Instant first paint from embedded data (zero round-trip).
-    if (window.__INITIAL__) render(window.__INITIAL__);
+    updatePeriodLabel();
 
-    // If the host pushes an open_sales_dashboard result with specific filters,
-    // adopt it (handles the model opening the app pre-filtered).
+    // Seed ONLY overview from embedded data → instant first paint, zero round-trip.
+    // Products/Reps/Orders are intentionally NOT seeded so the first visit shows a
+    // real lazy fetch (the whole point of the navigation demo).
+    if (window.__INITIAL__) {
+      cache.overview = { sig: filterSig(), data: {
+        summary: window.__INITIAL__.summary,
+        by_month: window.__INITIAL__.by_month,
+        by_region: window.__INITIAL__.by_region,
+      } };
+    }
+
+    // The host may push an open_sales_dashboard result (model opened it pre-filtered).
     MCPApp.onToolResult((params) => {
       const payload = MCPApp.unwrap(params);
       const data = payload && payload.data ? payload.data : payload;
-      if (data && data.summary) render(data);
+      if (data && data.summary) {
+        if (data.filters) {
+          state.date_from = data.filters.date_from;
+          state.date_to = data.filters.date_to;
+          if (data.filters.region !== undefined) state.region = data.filters.region;
+        }
+        invalidateAll();
+        cache.overview = { sig: filterSig(), data: {
+          summary: data.summary, by_month: data.by_month, by_region: data.by_region } };
+        syncControls(); renderChips(); updatePeriodLabel();
+        location.hash = "#overview"; routeFromHash();
+      }
     });
+
     MCPApp.onSizeChanged((p) => console.debug("[mcp-app] size:", p));
+    window.addEventListener("hashchange", routeFromHash);
+    routeFromHash();    // initial view (defaults to overview → instant from seed)
     MCPApp.init();
   }
 
