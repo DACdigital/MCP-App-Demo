@@ -48,64 +48,87 @@
 
   <div class="brand-rule" aria-hidden="true"></div>
 
+  <nav class="tabs" id="tabs" role="tablist">
+    <button class="tab active" data-view="overview" type="button" role="tab">Overview</button>
+    <button class="tab" data-view="products" type="button" role="tab">Products</button>
+    <button class="tab" data-view="reps" type="button" role="tab">Reps</button>
+    <button class="tab" data-view="orders" type="button" role="tab">Orders</button>
+  </nav>
+
   <div class="chips" id="chips"></div>
 
-  <section class="kpis" id="kpis">
-    <div class="card kpi" id="kpi-revenue"><div class="kpi-label">Revenue</div><div class="kpi-value">—</div><div class="kpi-delta"></div></div>
-    <div class="card kpi" id="kpi-orders"><div class="kpi-label">Orders</div><div class="kpi-value">—</div><div class="kpi-delta"></div></div>
-    <div class="card kpi" id="kpi-aov"><div class="kpi-label">Avg order value</div><div class="kpi-value">—</div><div class="kpi-delta"></div></div>
-    <div class="card kpi" id="kpi-units"><div class="kpi-label">Units</div><div class="kpi-value">—</div><div class="kpi-delta"></div></div>
+  <!-- ── Overview ─────────────────────────────────────────── -->
+  <section class="view" id="view-overview">
+    <section class="kpis" id="kpis">
+      <div class="card kpi" id="kpi-revenue"><div class="kpi-label">Revenue</div><div class="kpi-value">—</div><div class="kpi-delta"></div></div>
+      <div class="card kpi" id="kpi-orders"><div class="kpi-label">Orders</div><div class="kpi-value">—</div><div class="kpi-delta"></div></div>
+      <div class="card kpi" id="kpi-aov"><div class="kpi-label">Avg order value</div><div class="kpi-value">—</div><div class="kpi-delta"></div></div>
+      <div class="card kpi" id="kpi-units"><div class="kpi-label">Units</div><div class="kpi-value">—</div><div class="kpi-delta"></div></div>
+    </section>
+    <section class="charts">
+      <div class="card chart-card">
+        <div class="card-head"><h2>Revenue by month</h2></div>
+        <div class="chart" id="chart-month"></div>
+      </div>
+      <div class="card chart-card">
+        <div class="card-head"><h2>Revenue by region</h2><span class="hint">click a bar to filter</span></div>
+        <div class="chart" id="chart-region"></div>
+      </div>
+    </section>
   </section>
 
-  <section class="charts">
-    <div class="card chart-card">
-      <div class="card-head"><h2>Revenue by month</h2></div>
-      <div class="chart" id="chart-month"></div>
-    </div>
-    <div class="card chart-card">
-      <div class="card-head"><h2>Revenue by region</h2><span class="hint">click a bar to filter</span></div>
-      <div class="chart" id="chart-region"></div>
-    </div>
-  </section>
-
-  <section class="panels">
+  <!-- ── Products ─────────────────────────────────────────── -->
+  <section class="view" id="view-products" hidden>
     <div class="card">
       <div class="card-head"><h2>Top products</h2><span class="hint">click to filter orders</span></div>
       <div class="ranked" id="top-products"></div>
     </div>
+  </section>
+
+  <!-- ── Reps ─────────────────────────────────────────────── -->
+  <section class="view" id="view-reps" hidden>
     <div class="card">
       <div class="card-head"><h2>Rep leaderboard</h2></div>
       <div class="ranked" id="rep-board"></div>
     </div>
   </section>
 
-  <section class="card orders-card">
-    <div class="card-head">
-      <h2>Orders</h2>
-      <input type="search" id="orders-search" placeholder="Search customer, rep, region…">
-    </div>
-    <div class="table-wrap">
-      <table id="orders-table">
-        <thead>
-          <tr>
-            <th data-key="date" class="sortable">Date</th>
-            <th data-key="customer" class="sortable">Customer</th>
-            <th data-key="region" class="sortable">Region</th>
-            <th data-key="rep" class="sortable">Rep</th>
-            <th data-key="units" class="sortable num">Units</th>
-            <th data-key="total" class="sortable num">Total</th>
-          </tr>
-        </thead>
-        <tbody></tbody>
-      </table>
-      <div class="empty" id="orders-empty" hidden>No orders match the current filters.</div>
-    </div>
+  <!-- ── Orders ───────────────────────────────────────────── -->
+  <section class="view" id="view-orders" hidden>
+    <section class="card orders-card">
+      <div class="card-head">
+        <h2>Orders</h2>
+        <input type="search" id="orders-search" placeholder="Search customer, rep, region…">
+      </div>
+      <div class="table-wrap">
+        <table id="orders-table">
+          <thead>
+            <tr>
+              <th data-key="date" class="sortable">Date</th>
+              <th data-key="customer" class="sortable">Customer</th>
+              <th data-key="region" class="sortable">Region</th>
+              <th data-key="rep" class="sortable">Rep</th>
+              <th data-key="units" class="sortable num">Units</th>
+              <th data-key="total" class="sortable num">Total</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+        <div class="empty" id="orders-empty" hidden>No orders match the current filters.</div>
+      </div>
+    </section>
   </section>
 
   <div class="loading" id="loading" hidden><div class="spinner"></div></div>
   <div class="error-banner" id="error" hidden></div>
   <footer class="appfoot"><span class="foot-dot" aria-hidden="true"></span> Sales Dashboard · built by <strong>dac.digital</strong></footer>
 </div>
+
+<button class="dev-pill" id="dev-pill" type="button" title="Toggle dev readout (D)">&lt;/&gt; dev</button>
+<aside class="dev-readout" id="dev-readout" hidden aria-live="polite">
+  <div class="ro-head">Activity <span class="ro-hint">tool calls + resize · press D</span></div>
+  <div class="ro-log" id="ro-log"></div>
+</aside>
 
 <script>
 window.__CONFIG__ = /*__CONFIG_JSON__*/;
