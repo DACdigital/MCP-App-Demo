@@ -800,7 +800,7 @@ In `src/sales_dashboard/ui/app.js`, insert this function immediately **before** 
 
     MCPApp.onActivity((ev) => {
       if (ev.kind === "call-start") add("→ " + ev.name + " " + JSON.stringify(ev.args || {}), "ro-call");
-      else if (ev.kind === "call-end") add("← " + summarize(ev.result) + " · " + ev.ms + "ms", "ro-ok");
+      else if (ev.kind === "call-end") add("← " + ev.name + " · " + summarize(ev.result) + " · " + ev.ms + "ms", "ro-ok");
       else if (ev.kind === "call-error") add("✗ " + ev.name + ": " + ev.error, "ro-err");
       else if (ev.kind === "size") add("⤢ size-changed " + ev.from + " → " + ev.to, "ro-size");
     });

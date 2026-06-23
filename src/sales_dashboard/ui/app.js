@@ -322,6 +322,47 @@
     });
   }
 
+  // ── dev readout (toggleable; off by default) ────────────────────────────────
+  function setupReadout() {
+    const panel = $("#dev-readout"), log = $("#ro-log");
+    const lines = []; const MAX = 50; let open = false;
+
+    function paint() {
+      log.innerHTML = lines.map((l) =>
+        `<div class="ro-line ${l.cls}"><span class="ro-t">${l.t}</span> ${esc(l.text)}</div>`).join("");
+    }
+    function add(text, cls) {
+      const t = new Date().toLocaleTimeString();
+      lines.unshift({ t: t, text: text, cls: cls || "" });
+      if (lines.length > MAX) lines.pop();
+      if (open) paint();
+    }
+    function toggle(force) {
+      open = force === undefined ? !open : !!force;
+      panel.hidden = !open;
+      if (open) paint();
+    }
+    function summarize(r) {
+      if (Array.isArray(r)) return r.length + " rows";
+      if (r && Array.isArray(r.result)) return r.result.length + " rows";
+      if (r && typeof r === "object") return Object.keys(r).length + " fields";
+      return String(r);
+    }
+
+    $("#dev-pill").addEventListener("click", () => toggle());
+    document.addEventListener("keydown", (e) => {
+      const tag = (e.target && e.target.tagName) || "";
+      if ((e.key === "d" || e.key === "D") && !/^(INPUT|SELECT|TEXTAREA)$/.test(tag)) toggle();
+    });
+
+    MCPApp.onActivity((ev) => {
+      if (ev.kind === "call-start") add("→ " + ev.name + " " + JSON.stringify(ev.args || {}), "ro-call");
+      else if (ev.kind === "call-end") add("← " + ev.name + " · " + summarize(ev.result) + " · " + ev.ms + "ms", "ro-ok");
+      else if (ev.kind === "call-error") add("✗ " + ev.name + ": " + ev.error, "ro-err");
+      else if (ev.kind === "size") add("⤢ size-changed " + ev.from + " → " + ev.to, "ro-size");
+    });
+  }
+
   // ── boot ───────────────────────────────────────────────────────────────────
   function boot() {
     console.log("[mcp-app] view booting; initial rows:",
@@ -361,6 +402,7 @@
     MCPApp.onSizeChanged((p) => console.debug("[mcp-app] size:", p));
     window.addEventListener("hashchange", routeFromHash);
     routeFromHash();    // initial view (defaults to overview → instant from seed)
+    setupReadout();
     MCPApp.init();
   }
 
